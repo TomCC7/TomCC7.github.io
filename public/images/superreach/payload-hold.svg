@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="860" height="486" viewBox="0 0 860 486" role="img" aria-labelledby="title desc">
-<title id="title">Metal Arm HOME payload holds</title><desc id="desc">Grouped bars show mean settled tool-center point error. Both raw PD and EEF_6D reach the joint 4 torque cap at 3 kg. The lower scale panel repeats the policy-only values.</desc>
+<title id="title">Metal Arm HOME payload holds</title><desc id="desc">Mean settled tool-center-point error for raw PD and the stage2_joint_submm 20k policy, at 0.0, 1.5, and 3.0 kg. All four controllers reach joint 4’s torque cap at 3 kg. The policy-only panel uses a separate 0–1 mm scale.</desc>
 <rect width="860" height="486" fill="#fff"/>
 <g font-family="system-ui,sans-serif" fill="#202923">
 <text x="30" y="42" font-size="30" font-weight="700">Metal Arm · HOME payload holds</text>
-<text x="30" y="70" font-size="17" fill="#56635b">Mean settled TCP position error (mm) · Native MuJoCo simulation</text>
+<text x="30" y="70" font-size="17" fill="#56635b">Mean settled TCP position error (mm) · Native MuJoCo simulation · Stage 2 / 20k</text>
 <rect x="31" y="94" width="15" height="15" rx="2" fill="#515e65"/>
 <text x="54" y="108" font-size="17" >Raw PD</text>
 <rect x="174" y="94" width="15" height="15" rx="2" fill="#14765c"/>
@@ -23,42 +23,42 @@
 <text x="57" y="184.0" font-size="15" text-anchor="end" fill="#56635b">30</text>
 <text x="125.5" y="389" font-size="16" text-anchor="middle">0.0 kg</text>
 <rect x="86" y="327.198" width="16" height="36.802" fill="#515e65"><title>0.0 kg · Raw PD: 5.968 mm</title></rect>
-<rect x="107" y="362.195" width="16" height="1.805" fill="#14765c"><title>0.0 kg · EEF_6D: 0.293 mm</title></rect>
-<rect x="128" y="362.799" width="16" height="1.201" fill="#1b6f97"><title>0.0 kg · XYZ_ONLY: 0.195 mm</title></rect>
-<rect x="149" y="355.994" width="16" height="8.006" fill="#a05727"><title>0.0 kg · JOINT_6D: 1.298 mm</title></rect>
+<rect x="107" y="362.383" width="16" height="1.617" fill="#14765c"><title>0.0 kg · EEF_6D: 0.262 mm</title></rect>
+<rect x="128" y="362.522" width="16" height="1.478" fill="#1b6f97"><title>0.0 kg · XYZ_ONLY: 0.240 mm</title></rect>
+<rect x="149" y="360.201" width="16" height="3.799" fill="#a05727"><title>0.0 kg · JOINT_6D: 0.616 mm</title></rect>
 <text x="244.5" y="389" font-size="16" text-anchor="middle">1.5 kg</text>
 <rect x="205" y="260.361" width="16" height="103.639" fill="#515e65"><title>1.5 kg · Raw PD: 16.806 mm</title></rect>
-<rect x="226" y="362.704" width="16" height="1.296" fill="#14765c"><title>1.5 kg · EEF_6D: 0.210 mm</title></rect>
-<rect x="247" y="363.339" width="16" height="0.661" fill="#1b6f97"><title>1.5 kg · XYZ_ONLY: 0.107 mm</title></rect>
-<rect x="268" y="362.419" width="16" height="1.581" fill="#a05727"><title>1.5 kg · JOINT_6D: 0.256 mm</title></rect>
+<rect x="226" y="362.956" width="16" height="1.044" fill="#14765c"><title>1.5 kg · EEF_6D: 0.169 mm</title></rect>
+<rect x="247" y="363.139" width="16" height="0.861" fill="#1b6f97"><title>1.5 kg · XYZ_ONLY: 0.140 mm</title></rect>
+<rect x="268" y="362.496" width="16" height="1.504" fill="#a05727"><title>1.5 kg · JOINT_6D: 0.244 mm</title></rect>
 <text x="363.5" y="389" font-size="16" text-anchor="middle">3.0 kg</text>
 <rect x="324" y="192.643" width="16" height="171.357" fill="#515e65"><title>3.0 kg · Raw PD: 27.788 mm</title></rect>
-<rect x="345" y="362.300" width="16" height="1.700" fill="#14765c"><title>3.0 kg · EEF_6D: 0.276 mm</title></rect>
-<rect x="366" y="360.804" width="16" height="3.196" fill="#1b6f97"><title>3.0 kg · XYZ_ONLY: 0.518 mm</title></rect>
-<rect x="387" y="354.020" width="16" height="9.980" fill="#a05727"><title>3.0 kg · JOINT_6D: 1.618 mm</title></rect>
-<text x="478" y="151" font-size="20" font-weight="650">Policy detail · 0–2 mm</text>
+<rect x="345" y="363.414" width="16" height="0.586" fill="#14765c"><title>3.0 kg · EEF_6D: 0.095 mm</title></rect>
+<rect x="366" y="360.948" width="16" height="3.052" fill="#1b6f97"><title>3.0 kg · XYZ_ONLY: 0.495 mm</title></rect>
+<rect x="387" y="361.373" width="16" height="2.627" fill="#a05727"><title>3.0 kg · JOINT_6D: 0.426 mm</title></rect>
+<text x="478" y="151" font-size="20" font-weight="650">Policy detail · 0–1 mm</text>
 <path d="M478 364H828" stroke="#79847c"/>
 <text x="469" y="369.0" font-size="15" text-anchor="end" fill="#56635b">0</text>
 <path d="M478 317.75H828" stroke="#d9ded6"/>
-<text x="469" y="322.75" font-size="15" text-anchor="end" fill="#56635b">0.5</text>
+<text x="469" y="322.75" font-size="15" text-anchor="end" fill="#56635b">0.25</text>
 <path d="M478 271.5H828" stroke="#d9ded6"/>
-<text x="469" y="276.5" font-size="15" text-anchor="end" fill="#56635b">1</text>
+<text x="469" y="276.5" font-size="15" text-anchor="end" fill="#56635b">0.5</text>
 <path d="M478 225.25H828" stroke="#d9ded6"/>
-<text x="469" y="230.25" font-size="15" text-anchor="end" fill="#56635b">1.5</text>
+<text x="469" y="230.25" font-size="15" text-anchor="end" fill="#56635b">0.75</text>
 <path d="M478 179H828" stroke="#d9ded6"/>
-<text x="469" y="184.0" font-size="15" text-anchor="end" fill="#56635b">2</text>
+<text x="469" y="184.0" font-size="15" text-anchor="end" fill="#56635b">1</text>
 <text x="536.3333333333334" y="389" font-size="16" text-anchor="middle">0.0 kg</text>
-<rect x="507.333" y="336.925" width="16" height="27.075" fill="#14765c"><title>0.0 kg · EEF_6D: 0.293 mm</title></rect>
-<rect x="528.333" y="345.986" width="16" height="18.014" fill="#1b6f97"><title>0.0 kg · XYZ_ONLY: 0.195 mm</title></rect>
-<rect x="549.333" y="243.906" width="16" height="120.094" fill="#a05727"><title>0.0 kg · JOINT_6D: 1.298 mm</title></rect>
+<rect x="507.333" y="315.496" width="16" height="48.504" fill="#14765c"><title>0.0 kg · EEF_6D: 0.262 mm</title></rect>
+<rect x="528.333" y="319.655" width="16" height="44.345" fill="#1b6f97"><title>0.0 kg · XYZ_ONLY: 0.240 mm</title></rect>
+<rect x="549.333" y="250.032" width="16" height="113.968" fill="#a05727"><title>0.0 kg · JOINT_6D: 0.616 mm</title></rect>
 <text x="653.0" y="389" font-size="16" text-anchor="middle">1.5 kg</text>
-<rect x="624" y="344.562" width="16" height="19.438" fill="#14765c"><title>1.5 kg · EEF_6D: 0.210 mm</title></rect>
-<rect x="645" y="354.086" width="16" height="9.914" fill="#1b6f97"><title>1.5 kg · XYZ_ONLY: 0.107 mm</title></rect>
-<rect x="666" y="340.278" width="16" height="23.722" fill="#a05727"><title>1.5 kg · JOINT_6D: 0.256 mm</title></rect>
+<rect x="624" y="332.683" width="16" height="31.317" fill="#14765c"><title>1.5 kg · EEF_6D: 0.169 mm</title></rect>
+<rect x="645" y="338.178" width="16" height="25.822" fill="#1b6f97"><title>1.5 kg · XYZ_ONLY: 0.140 mm</title></rect>
+<rect x="666" y="318.871" width="16" height="45.129" fill="#a05727"><title>1.5 kg · JOINT_6D: 0.244 mm</title></rect>
 <text x="769.6666666666667" y="389" font-size="16" text-anchor="middle">3.0 kg</text>
-<rect x="740.667" y="338.505" width="16" height="25.495" fill="#14765c"><title>3.0 kg · EEF_6D: 0.276 mm</title></rect>
-<rect x="761.667" y="316.060" width="16" height="47.940" fill="#1b6f97"><title>3.0 kg · XYZ_ONLY: 0.518 mm</title></rect>
-<rect x="782.667" y="214.303" width="16" height="149.697" fill="#a05727"><title>3.0 kg · JOINT_6D: 1.618 mm</title></rect>
+<rect x="740.667" y="346.422" width="16" height="17.578" fill="#14765c"><title>3.0 kg · EEF_6D: 0.095 mm</title></rect>
+<rect x="761.667" y="272.439" width="16" height="91.561" fill="#1b6f97"><title>3.0 kg · XYZ_ONLY: 0.495 mm</title></rect>
+<rect x="782.667" y="285.198" width="16" height="78.802" fill="#a05727"><title>3.0 kg · JOINT_6D: 0.426 mm</title></rect>
 <rect x="30" y="421" width="800" height="42" rx="7" fill="#f8ede1"/>
-<text x="45" y="448" font-size="17" fill="#723d1b" font-weight="650">3.0 kg · joint 4 at the 10 N·m cap: 0.0% peak torque margin (Raw PD and EEF_6D)</text>
+<text x="45" y="448" font-size="17" fill="#723d1b" font-weight="650">3.0 kg · joint 4 at the 10 N·m cap: 0.0% minimum peak torque margin (all controllers)</text>
 </g></svg>

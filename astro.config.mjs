@@ -34,6 +34,21 @@ const siteUrl = spaceId
 export default defineConfig({
   site: process.env.SITE_URL || siteUrl || 'https://tomcc7.github.io',
   output: 'static',
+  vite: {
+    plugins: [{
+      name: 'skip-dependency-prebundling-during-astro-build-sync',
+      configResolved: {
+        order: 'post',
+        handler(config) {
+          // Astro closes its temporary content-sync server before prebundling can finish.
+          if (config.command === 'serve' && config.server.middlewareMode && config.server.ws === false) {
+            config.optimizeDeps.noDiscovery = true;
+            config.optimizeDeps.include = [];
+          }
+        },
+      },
+    }],
+  },
   integrations: [
 
     mdx(),

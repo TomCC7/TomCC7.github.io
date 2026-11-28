@@ -20,7 +20,7 @@ links:
     url: "https://github.com/TomCC7/superreach"
 ---
 
-<p class="lede">SuperReach uses the last 320 ms of joint motion and commands to infer how a six-axis robot arm is responding. In a simulated MakerMods Metal Arm hold with a 3.0 kg payload, it reduced settled tool-center-point (TCP) error from <strong>27.79 mm with raw PD to 0.28 mm</strong> under the same actuator limits.</p>
+<p class="lede">SuperReach uses the last 320 ms of joint motion and commands to infer how a six-axis robot arm is responding. In a simulated MakerMods Metal Arm hold with a 3.0 kg payload, it reduced settled tool-center-point (TCP) error in <code>EEF_6D</code> from <strong>27.79 mm with raw PD to 0.095 mm</strong> under the same actuator limits.</p>
 
 <div class="superreach-previews">
 <figure>
@@ -78,7 +78,7 @@ The actor uses forward kinematics to form Cartesian errors, or subtracts current
 
 ### Reward formulation
 
-The reward focuses on tracking the requested goal, slowing down on approach, and keeping motion and commands smooth. The following terms come from the [Stage 1 training code](https://github.com/TomCC7/superreach/blob/e739f35e8933e270df00d01aa413dba5b240e3f6/gpu_train/runtime/openyam-50hz-policyik-eef-v1/tri-mode-dual-enc-dr10ms-joint075-15k-v2/train.py#L39-L95) and the [Stage 2 recipe](https://github.com/TomCC7/superreach/blob/e739f35e8933e270df00d01aa413dba5b240e3f6/gpu_train/runtime/openyam-50hz-policyik-eef-v1/e6_submm/recipe.py#L20-L75), cross-checked against both Metal Arm training stages.
+The reward focuses on tracking the requested goal, slowing down on approach, and keeping motion and commands smooth. The following terms come from the [Stage 1 training code](https://github.com/TomCC7/superreach/blob/e739f35e8933e270df00d01aa413dba5b240e3f6/gpu_train/runtime/openyam-50hz-policyik-eef-v1/tri-mode-dual-enc-dr10ms-joint075-15k-v2/train.py#L39-L95) and the [original Stage 2 recipe](https://github.com/TomCC7/superreach/blob/e739f35e8933e270df00d01aa413dba5b240e3f6/gpu_train/runtime/openyam-50hz-policyik-eef-v1/e6_submm/recipe.py#L20-L75). The table shows the Stage 1 terms; the Metal Arm Stage 2 changes are below.
 
 Let `S(e; a, b) = 1 − (√(e² + a²) − a) / b`. The errors `ep`, `er`, and `eq` are the norms of the TCP position error (m), axis-angle rotation error (rad), and joint-angle error (rad). Here `v` is joint velocity, `u` is the issued joint command, and `Δ` is the change from the previous tick. `mean` averages over the joints named by the term.
 
@@ -96,31 +96,40 @@ Let `S(e; a, b) = 1 − (√(e² + a²) − a) / b`. The errors `ep`, `er`, and 
 
 For `approach` and `away`, `d` is the target-minus-current position vector in TCP or joint space. `w` is the corresponding velocity relative to the reference during tracking, and the measured velocity otherwise. The desired relative velocity is `w* = [d / max(‖d‖, 10⁻⁸)] × c × tanh(3‖d‖ / c)`, with `c = 0.35 m/s` for Cartesian modes and `0.75 rad/s` for joint mode. This slows the desired approach as the error shrinks. The `away` term penalizes motion in the opposite direction.
 
-Stage 2 keeps all nine terms and adds `position_fine = weight × exp(−(ep / 0.002 m)²)`. The weight is `1.5` in `EEF_6D`, `2.0` in `XYZ_ONLY`, and zero in `JOINT_6D`. The bonus has no distance threshold or orientation gate. Both stages multiply the sum of the active terms by `dt = 0.02 s` once per tick.
+The original Stage 2 recipe (still used for OpenYAM) adds `position_fine = weight × exp(−(ep / 0.002 m)²)`, with weights of `1.5` for `EEF_6D` and `2.0` for `XYZ_ONLY`. `JOINT_6D` had no TCP fine-position signal; its `0.01 rad` Charbonnier floor softened the reward gradient near the target, and its `0.75 rad/s` approach cap slowed large moves.
+
+Metal Arm's `stage2_joint_submm` continuation makes four changes, all in `JOINT_6D`:
+
+1. Add the same 2 mm `position_fine` bonus at weight `1.0`, using forward kinematics of the target joints to define the target TCP position.
+2. Lower the joint-position Charbonnier floor to `0.002 rad` so small joint errors produce a stronger gradient.
+3. Add `joint_fine = 1.5 × exp(−(eq / 0.003 rad)²)` to reward precise joint alignment, not just TCP alignment.
+4. Raise the desired joint-approach speed cap to `1.5 rad/s` for larger moves, keeping the same `tanh` slowdown near the goal. This is a reward reference, not a change to the actuator limits.
+
+These changes add no hard distance threshold or orientation gate. The two Cartesian modes keep their original reward terms and weights. Both stages multiply the sum of active terms by `dt = 0.02 s` once per tick.
 
 ### Training the policy
 
-Following [SuperMimic](https://arxiv.org/abs/2610.28480), SuperReach trains a differentiable world model alongside the policy and updates the actor by backpropagating through 32 imagined control steps. Training runs on one RTX 5060 Ti with 4,096 parallel MuJoCo Warp environments in mjlab. After 15,000 Stage 1 updates, Stage 2 runs another 5,000 with the fine-position term. It supervises the world model on a longer window of 33 frames (one initial frame and 32 transitions) alongside the 8-frame pass. Sixteen of the 64 windows in each long batch are sampled for low speed to improve the model near stationary holds. The actor learning rate decays from `5e-5` to `5e-6`, while the critic and world model stay at `2e-4`.
+Following [SuperMimic](https://arxiv.org/abs/2610.28480), SuperReach trains a differentiable world model alongside the policy and updates the actor by backpropagating through 32 imagined control steps. Training runs on one RTX 5060 Ti with 4,096 parallel MuJoCo Warp environments in mjlab. After 15,000 Stage 1 updates, Stage 2 runs another 5,000 with its arm-specific fine-position recipe. It supervises the world model on a longer window of 33 frames (one initial frame and 32 transitions) alongside the 8-frame pass. Sixteen of the 64 windows in each long batch are sampled for low speed to improve the model near stationary holds. The actor learning rate decays from `5e-5` to `5e-6`, while the critic and world model stay at `2e-4`.
 
 ## Results
 
-We evaluated frozen 20k checkpoints in native MuJoCo 3.11.0 on CPU, at 50 Hz with ten 2 ms physics steps per control tick.
+We evaluated frozen 20k checkpoints in native MuJoCo 3.11.0 on CPU, at 50 Hz with ten 2 ms physics steps per control tick. OpenYAM uses the original Stage 2 recipe; the Metal Arm numbers below come from the independent CPU evaluation of `stage2_joint_submm` at 20k.
 
 ### Metal Arm: stationary payload holds
 
 Raw PD and SuperReach started at the requested `HOME` pose with zero velocity, clean sensors, and identical gains and torque caps. We attached centered rigid payloads at the TCP and averaged TCP error over the final 100 ticks of each six-second run (4.02 to 6.00 s).
 
-| Payload | Raw PD | Stage 2 `EEF_6D` | Stage 2 `XYZ_ONLY` | Stage 2 `JOINT_6D` |
+| Payload | Raw PD | `EEF_6D` | `XYZ_ONLY` | `JOINT_6D` |
 |---:|---:|---:|---:|---:|
-| 0.0 kg | 5.97 mm | 0.29 mm | 0.19 mm | 1.30 mm |
-| 1.5 kg | 16.81 mm | 0.21 mm | 0.11 mm | 0.26 mm |
-| 3.0 kg | 27.79 mm | 0.28 mm | 0.52 mm | 1.62 mm |
+| 0.0 kg | 5.97 mm | 0.262 mm | 0.240 mm | 0.616 mm |
+| 1.5 kg | 16.81 mm | 0.169 mm | 0.140 mm | 0.244 mm |
+| 3.0 kg | 27.79 mm | 0.095 mm | 0.495 mm | 0.426 mm |
 
-At 3.0 kg, joint 4 reached its simulated 10 N·m peak torque cap with both raw PD and `EEF_6D`, leaving **0.0% peak torque margin**. That load is a simulation test point, not a hardware rating.
+At 3.0 kg, all four controllers transiently hit joint 4’s simulated 10 N·m torque cap, leaving **0.0% minimum peak torque margin**. That load is a simulation test point, not a hardware rating.
 
 <figure>
-  <img src='/images/superreach/payload-hold.svg' width="860" height="486" loading="lazy" alt="Grouped bars for raw PD and the three Stage 2 goal modes at 0, 1.5, and 3 kg, with a separate policy-only scale. At 3 kg, raw PD and EEF_6D have zero percent joint 4 torque margin." />
-  <figcaption><strong>Figure 5.</strong> Metal Arm HOME holds from the <a href="https://github.com/TomCC7/superreach/blob/e739f35e8933e270df00d01aa413dba5b240e3f6/docs/metal-arm.md">native evaluation</a>. The policy-only panel uses a separate 0–2 mm scale so the smaller errors remain visible.</figcaption>
+  <img src='/images/superreach/payload-hold.svg' width="860" height="486" loading="lazy" alt="Grouped bars for raw PD and the three Stage 2 goal modes at 0, 1.5, and 3 kg, with a separate policy-only scale. At 3 kg, all four controllers have zero percent joint 4 peak torque margin." />
+  <figcaption><strong>Figure 5.</strong> Metal Arm HOME holds from the independent native CPU evaluation of Stage 2 at 20k. The policy-only panel uses a separate 0–1 mm scale so the smaller errors remain visible.</figcaption>
 </figure>
 
 ### OpenYAM and Metal Arm benchmarks
@@ -129,14 +138,25 @@ We trained a separate checkpoint for each arm using the same controller architec
 
 | Suite | OpenYAM | Metal Arm |
 |---|---:|---:|
-| Clean (mean / median) | 12.40 / 4.55 | 8.19 / 0.83 |
-| Noisy, 10 ms delay (mean / median) | 14.62 / 5.91 | 10.19 / 2.56 |
-| Full hardware randomization (mean / median) | 13.99 / 6.27 | 9.60 / 2.54 |
-| Mid-episode payload jump (case mean) | 7.66 | 3.62 |
-| Delay-jitter stress (case mean) | 2.58 | 2.71 |
+| Clean (mean / median) | 12.40 / 4.55 | 7.985 / 0.714 |
+| Noisy, 10 ms delay (mean / median) | 14.62 / 5.91 | 10.027 / 2.515 |
+| Full hardware randomization (mean / median) | 13.99 / 6.27 | 9.463 / 2.506 |
+| Mid-episode payload jump (case mean) | 7.66 | 3.741 |
+| Delay-jitter stress (case mean) | 2.58 | 2.889 |
+
+Across all 129 Metal Arm cases, `stage2_joint_submm` 20k scored:
+
+| Mode | Cases | Mean TCP error (mm) | Median (mm) | Mean of case P95s (mm) |
+|---|---:|---:|---:|---:|
+| All modes | 129 | 9.852 | 2.889 | 66.270 |
+| `EEF_6D` | 43 | 9.173 | 2.889 | 49.701 |
+| `XYZ_ONLY` | 43 | 9.093 | 2.858 | 57.563 |
+| `JOINT_6D` | 43 | 11.291 | 3.208 | 91.545 |
+
+Compared with the previous Metal Arm 20k checkpoint, `JOINT_6D` cut its full-episode mean from 22.533 to 11.291 mm and reached sub-millimeter error at all three stationary HOME loads. `EEF_6D` and `XYZ_ONLY` retained sub-millimeter HOME holds and improved their full-suite mean and mean-of-case-P95; their full-suite medians rose slightly, and the payload-jump and delay-jitter case means also rose slightly. Sub-millimeter holds do not imply sub-millimeter tracking under noise or during transients.
 
 ## Limitations and next steps
 
-`STEP` cases score the full motion after a sudden target jump. A few large transit errors pull up suite means more than medians. Excluding `STEP`, the Metal Arm `EEF_6D` clean mean drops from 8.19 mm to 0.49 mm. The 15k-to-20k continuation also raised Metal Arm's `long-hold-memory JOINT_6D` mean from 38.32 mm to 38.95 mm (+0.63 mm).
+`STEP` cases score the full motion after a sudden target jump. A few large transit errors pull up suite means more than medians. Excluding `STEP`, the clean Metal Arm means are 0.424 mm in `EEF_6D` and 0.673 mm in `JOINT_6D`. The `JOINT_6D` long-hold-memory mean fell from 38.949 mm in the previous Stage 2 to 18.956 mm.
 
 Preliminary real-hardware sanity checks are complete. The reported accuracy numbers are from simulation; the next step is controlled hardware benchmarking with external ground-truth tracking.
