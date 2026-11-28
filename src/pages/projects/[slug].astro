@@ -1,0 +1,19 @@
+---
+import SitePage from '../../layouts/SitePage.astro';
+import { projects } from '../../content/site/catalog';
+export function getStaticPaths() {
+  return projects.filter(p => p.slug !== 'superreach').map(p => ({ params: {slug: p.slug}, props: {project: p} }));
+}
+const {project: p} = Astro.props;
+const {Content} = p;
+---
+<SitePage title={p.title} description={p.excerpt} back="/projects/" backLabel="All projects" kicker={p.kind || `${p.year} / Robotics project`}>
+  <p slot="intro" class="site-lede">{p.excerpt}</p>
+  <div class="site-prose">
+    <div class="site-links"><a class="site-button site-button-strong" href={p.link}>View original project ↗</a>{p.notes_url && <a class="site-button" href={p.notes_url}>Contribution notes →</a>}</div>
+    {p.contribution && <p><strong>My contribution:</strong> {p.contribution}</p>}
+    {p.authors && <p class="site-muted">{p.authors}</p>}
+    {p.cover && <figure class="site-project-figure"><img src={`/images/${p.cover.replace(/^\//, '')}`} alt={`${p.title} project preview`} decoding="async" />{p.media_credit && <figcaption>{p.media_credit}</figcaption>}</figure>}
+    <Content />
+  </div>
+</SitePage>

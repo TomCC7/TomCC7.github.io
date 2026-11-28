@@ -1,0 +1,7 @@
+# Upstream lineage
+
+Thibaud Frere's [`tfrere/research-article-template`](https://huggingface.co/spaces/tfrere/research-article-template/tree/5313a101702ce0b762dae664263330f0f05c830e/app) (`5313a101702ce0b762dae664263330f0f05c830e`, CC BY 4.0) is mounted directly from the compatible copy in Wuji R5. This build uses Astro 4.16.19 and @astrojs/mdx 3.1.9 from that lockfile. `src/pages/index.astro` renders the upstream Hero, MetaColumns, Toc progress rail and mobile drawer, Footer and ThemeToggle; the chapters use Note and Sidenote. `src/styles/global.css` and its grid and typography remain upstream; `_base.css` loads locally packaged Source Sans Pro from the Wuji port. Chinese glyphs use fallback system fonts.
+
+SuperReach replaces the article and supplement only, uses `main#main`, sets `lang="zh-CN"`, `banner: false`, `tocExpanded: true` and `showPdf: false`, and leaves `authors` unset. Unused Wuji chapters, mechanical diagrams, hand meshes, banner, publication receipts and PDFs were not copied. The inherited engineering changes keep fragment scrolling local, use an HTML-only KaTeX tree, avoid runtime heading insertion and rewrite asset paths for opaque imports. The copied `scripts/relativize.mjs` is a post-build step, not an alternate page shell.
+
+For the design reference, paper IDs and exact uses, see [Implementation References](DESIGN.md#implementation-references). See [AUTHORING_CONTRACT.md](AUTHORING_CONTRACT.md) for handoff and validation.

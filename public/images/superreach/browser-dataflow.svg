@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="488" viewBox="0 0 760 488" role="img" aria-labelledby="title desc">
+<title id="title">Zero-server browser dataflow</title><desc id="desc">The 318-dimensional observation goes through a JavaScript Float32 actor, producing six absolute position targets. MuJoCo WASM advances physics and feeds state to Three.js and the next observation.</desc>
+<rect width="760" height="488" fill="#fff"/>
+<g font-family="system-ui,sans-serif" fill="#202923">
+<text x="30" y="43" font-size="30" font-weight="700">Inside the browser sandbox</text>
+<text x="30" y="71" font-size="18" fill="#56635b">No inference server · Policy tick: 20 ms (50 Hz)</text>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#23583d"/></marker></defs>
+<rect x="30" y="92" width="565" height="58" rx="8" fill="#f7f7f2" stroke="#d9ded6"/>
+<text x="47" y="116" font-size="22" font-weight="650">318D observation</text>
+<text x="47" y="139" font-size="17" fill="#56635b">304 history + 7 Cartesian + 6 joint + 1 mode</text>
+<path d="M310 150v17" stroke="#23583d" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="30" y="169" width="565" height="58" rx="8" fill="#e9eee4" stroke="#d9ded6"/>
+<text x="47" y="193" font-size="22" font-weight="650">Pure JS Float32 MLP</text>
+<text x="47" y="216" font-size="17" fill="#56635b">Encodes history and goals; decodes joint targets</text>
+<path d="M310 227v17" stroke="#23583d" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="30" y="246" width="565" height="58" rx="8" fill="#f7f7f2" stroke="#d9ded6"/>
+<text x="47" y="270" font-size="22" font-weight="650">6D q_des</text>
+<text x="47" y="293" font-size="17" fill="#56635b">Six absolute position commands to fixed-gain PD</text>
+<path d="M310 304v17" stroke="#23583d" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="30" y="323" width="565" height="58" rx="8" fill="#e9eee4" stroke="#d9ded6"/>
+<text x="47" y="347" font-size="22" font-weight="650">MuJoCo WASM</text>
+<text x="47" y="370" font-size="17" fill="#56635b">10 × 2 ms physics substeps per tick</text>
+<path d="M310 381v17" stroke="#23583d" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="30" y="400" width="565" height="58" rx="8" fill="#f7f7f2" stroke="#d9ded6"/>
+<text x="47" y="424" font-size="22" font-weight="650">Three.js viewport</text>
+<text x="47" y="447" font-size="17" fill="#56635b">Renders the updated arm and goal</text>
+<path d="M595 352h99V121h-97" fill="none" stroke="#23583d" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+<text x="645" y="222" font-size="17" text-anchor="middle">State &amp;</text>
+<text x="645" y="244" font-size="17" text-anchor="middle">command</text>
+<text x="645" y="266" font-size="17" text-anchor="middle">history</text>
+</g></svg>

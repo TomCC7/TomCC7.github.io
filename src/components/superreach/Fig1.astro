@@ -1,0 +1,15 @@
+---
+import PlayFigure from "./PlayFigure.astro";
+---
+<PlayFigure id="sr-mit" number={1} title="六维位置动作：单关节 PD 探针">
+<div class="segmented" aria-label="PD 探针模式"><button data-preset="position" aria-pressed="true">纯位置</button><button data-preset="cancel" aria-pressed="false">旧双头对照</button><button data-preset="peak" aria-pressed="false">峰值饱和</button></div>
+<div class="sr-columns"><label>关节 <select data-key="joint"><option value="0">J1</option><option value="1">J2</option><option value="2">J3</option><option value="3">J4</option><option value="4">J5</option><option value="5">J6</option></select></label>
+<label>阻尼 <select data-key="damping"><option value="1">低 Kd（回放值）</option><option value="5">高 Kd（5 倍示意）</option></select></label></div>
+<p class="sr-equation">u = q_des<br />τ_req = Kp(q_des − q) − Kd · dq</p>
+<label>位置目标 q_des（rad）<input data-key="qdes" type="range" min="-3" max="3" step="0.001" value="0.4" /></label>
+<label>实测速度 dq（rad/s）<input data-key="dq" type="range" min="-3" max="3" step="0.01" value="0.3" /></label>
+<div data-nullspace hidden><p>旧双头对照：改变速度偏移 δ，位置头同步减去 (Kd / Kp) · δ，执行器和世界模型输入保持不变。正式动作仍是上方的 q_des。</p><label>旧速度头偏移 δ（rad/s）<input data-key="delta" type="range" min="-8" max="8" step="0.01" value="4.05" /></label></div>
+<dl class="sr-readings" data-mit-readings aria-live="polite"></dl>
+<dl class="sr-readings" data-null-readings hidden aria-live="polite"></dl>
+<p slot="caption">在固定关节角下拖动目标角和实测速度，切换阻尼，观察饱和前力矩。旧双头的两项可以互相抵消；在固定增益下，纯位置动作只保留影响执行器的六个量。高 Kd 为教学对照，不是另一条回放轨迹。</p>
+</PlayFigure>

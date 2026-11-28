@@ -1,0 +1,16 @@
+---
+const { project: p, featured = false } = Astro.props;
+---
+<article class:list={['site-card', { 'site-spotlight': featured }]}>
+  {p.cover && <a class="site-card-image" href={p.url} tabindex="-1" aria-hidden="true"><img src={`/images/${p.cover.replace(/^\//, '')}`} alt="" width="640" height="400" loading={featured ? 'eager' : 'lazy'} decoding="async" /></a>}
+  <div class="site-card-inner">
+    <p class="site-kicker">{p.kind || `${p.year} / Robotics project`}</p>
+    <h3><a href={p.url}>{p.title}</a></h3>
+    <p>{p.excerpt}</p>
+    {p.contribution && <p><strong>My contribution:</strong> {p.contribution}</p>}
+    {p.contribution && p.authors && <p class="site-muted">{p.authors}</p>}
+    {p.media_credit && <p class="site-media-credit">{p.media_credit}</p>}
+    <a class="site-text-link" href={p.url}>{featured ? 'Read the research article' : 'Explore project'} <span aria-hidden="true">→</span></a>
+    {p.notes_url && <a class="site-text-link" href={p.notes_url}>Contribution notes →</a>}
+  </div>
+</article>

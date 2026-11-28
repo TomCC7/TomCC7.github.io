@@ -1,0 +1,28 @@
+import Fig1 from "../../components/superreach/Fig1.astro";
+
+<h2 id="sr-mit-chapter">1. 为什么只输出六个关节目标角</h2>
+
+早期 OpenYAM 跟踪器发的是 `q_cmd = q_ref + 0.1a`。去掉参考旁路后，SuperReach 每拍直接输出六个绝对关节目标角 `q_des`。`q_ref` 和 `dq_ref` 用来描述目标和计算奖励。零动作指向关节零位，不代表保持当前姿态。
+
+$$
+\begin{aligned}
+u &= q_{\rm des} \\
+\tau_{\rm req} &= K_p(q_{\rm des}-q)-K_d\dot q
+\end{aligned}
+$$
+
+<span>每帧记录上一拍发出的 </span> $q_{\rm des}$ <span class="formula-followup">，这就是执行器收到的六维位置目标。</span>
+
+<Fig1 />
+
+同样的正向速度下，提高 `Kd` 会加强反向阻尼。策略可以把目标角放到参考前方来维持运动，再在接近目标时收回。历史上，高阻尼位置分支的实际关节加速度 RMS 约为 8–9 rad/s²，动态末端位置误差均值约 24 mm；较低阻尼分支约为 14–15 rad/s² 和 17–18 mm。这是不同历史分支的对照，并非仅改变 `Kd` 的实验。
+
+双头试验的动作是 12 维 `[q_des, dq_des]`。固定逐轴增益且 `Kp` 非零时，执行器只看见 `u_eff = q_des + (Kd/Kp)*dq_des`；旧版 `CommandDynamics.proc` 同样先压成这六维，再供世界模型使用。如果速度头增加 `δ`，位置头减去 `(Kd/Kp)*δ`，两端看见的命令都不变。纯位置动作直接给出这个等效目标角，去掉了六个不会改变执行器命令的自由度。
+
+<span class="part-ref" role="button" tabindex="0" data-figure="sr-mit" data-preset="cancel" aria-controls="sr-mit">打开图中的旧双头对照</span>，改变速度偏移，观察两个目标如何同时变化而力矩保持不变。
+
+在旧双头策略的 MuJoCo 评测中，按 `1 − Σ|P+V| / Σ(|P|+|V|)` 计算，595 mm 阶跃末 1 秒和 HOME 静止窗口的内部抵消约为 86%–92%。这里 `P=q_des−q`、`V=(Kd/Kp)*dq_des`，不含实测速度阻尼。19k 检查点的阶跃末段，两个分量沿合成量投影的份额约为 +176% 和 −76%，速度头在这段近静止窗口仍有约 4.05 rad/s RMS（实测 4.057）。
+
+达妙电机的 MIT CAN 帧对位置目标用 16 位、对速度目标用 12 位，两个字段分别量化，理想浮点下的抵消在实机上可能留下力矩残差。让速度目标固定为零，可以去掉随速度头变化的舍入误差；位置、反馈和其他字段依然有量化误差。 [达妙 DM-J4310-2EC V1.1 手册](https://damiao.enactic.ai/assets/files/dm-j4310-2ec-v1.1-zh-5d089e0b013d8e2fc203c5b670008a66.pdf)
+
+现在策略、训练回放、世界模型与反馈历史都使用同一条六维位置命令。对于纯位置策略，`CommandDynamics.proc` 直接传递 `q_des`；速度反馈 `dq` 依然提供物理阻尼。仿真不裁剪或滤波位置命令，仍保留关节约束与峰值力矩饱和。

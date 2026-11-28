@@ -1,0 +1,22 @@
+import Fig2 from "../../components/superreach/Fig2.astro";
+
+<h2 id="sr-reward-chapter">2. 奖励要让机械臂先接近，再刹停</h2>
+
+早期奖励给末端位置距离 `e_p` 和姿态角误差 `e_R` 各一个指数项：`4 exp(−e_p/0.10)` 和 `2 exp(−e_R/0.30)`，误差分别以米和弧度计。距离越远，指数项拉回目标的斜率越小。后来我们用 Charbonnier 核 `Cε(e) = sqrt(e² + ε²) − ε`，将跟踪得分写成 `w[1 − Cε(e)/s]`。以位置项的 `w=4`、`ε=2 mm`、`s=100 mm` 为例，30 mm 处的斜率绝对值从 29.6 增至 39.9 m⁻¹（未乘控制步长）。新核在远处仍有接近恒定的拉回斜率，误差归零时则平滑变为零。最终版本又叠加了近场精度奖金，位置项采用 5 mm 和 50 mm 两档尺度。
+
+平滑项也换了评价对象。原先用命令二阶差分衡量指令弯折，后来用相邻两拍的实测关节速度差除以步长，得到实际关节加速度，再与参考加速度比较。六维位置命令 `q_des` 的一阶变化率单独计分。这样既能评分机械臂实际怎么动，也能惩罚指令跳变；停稳时持续抵抗重力所需的恒定命令偏置，不会产生变化率成本。超过额定及峰值阈值的请求力矩另计软成本。
+
+静态目标还有一个矛盾：$\dot q_{\rm ref}=0$ <span class="formula-followup">。如果离目标很远就要求关节速度贴近零，策略正常接近也会扣分。</span> 我们只在奖励里构造一个趋近速度，并<span class="part-ref" role="button" tabindex="0" data-figure="sr-reward" data-preset="brake" aria-controls="sr-reward">把制动分开计分</span>。令 `e = q − q_ref`、`v = dq − dq_ref`，下式的乘积和平方逐关节计算后取均值：
+
+$$
+\begin{aligned}
+\dot q_* &= \dot q_{\rm ref}+1.5\tanh\!\left[2(q_{\rm ref}-q)/1.5\right] \\
+r_{\rm vel} &= -0.8\operatorname{mean}[(\dot q-\dot q_*)^2] \\
+r_{\rm away} &= -8\operatorname{mean}[\operatorname{ReLU}(ev)] \\
+r_{\rm brake} &= -1.5\operatorname{mean}[\exp(-(e/0.10)^2)v^2]
+\end{aligned}
+$$
+
+<Fig2 />
+
+$\dot q_*$ <span class="formula-followup"> 相对参考速度的修正限于 ±1.5 rad/s。这一上限只用于评分目标。</span> `r_away` 惩罚正在扩大误差的运动，`r_brake` 在靠近目标时加强对相对速度的惩罚。切换静态目标时依然令 `dq_ref = 0`，并屏蔽参考加速度的伪尖峰。

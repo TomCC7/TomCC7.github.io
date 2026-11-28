@@ -1,0 +1,7 @@
+---
+import PlayFigure from "./PlayFigure.astro";
+---
+<PlayFigure id="sr-history" number={3} title="16 帧反馈，估计未知负载">
+<div class="segmented" aria-label="历史预设"><button data-preset="reset" aria-pressed="true">重置瞬间</button><button data-preset="window">完整窗口</button></div><label>重置后控制拍 <input data-key="history" type="range" min="0" max="15" step="1" value="0" /></label><div data-history-grid class="sr-history-grid" aria-label="16 帧有效性"></div><dl data-history-readings class="sr-readings" aria-live="polite"></dl><p class="sr-equation">16 × [q₆, dq₆, q_des,prev₆, valid, time_s] + 当前目标₁₉<br />339D 原始输入 → 去除历史时间戳 → 304D → 编码器 → 10D</p><p>10D = 合并末端刚体质量 × 1 + 质心 × 3 + 惯量 × 6。含原有手部，不等于外加砝码质量。当前目标直接进入动作解码器。</p><div class="sr-distribution" role="img" aria-label="负载采样：空载15%，2kg 15%，重端子池15%，完整目录55%"><span style="flex:15">0 kg 15%</span><span style="flex:15">2 kg 15%</span><span style="flex:15">重端 15%</span><span style="flex:55">完整目录 55%</span></div><label>计入完整池：[1.75, 2] kg 约 36.8% <meter min="0" max="100" value="36.8">36.8%</meter></label><p data-history-evidence>有效位教学示意；原生轨迹未加载时，不显示关节测量或负载估计。</p>
+<p slot="caption">最近 16 帧中六维位置命令 q_des 与实测运动的关系提供负载线索。重置仅最新帧有效；完整窗口跨度 15 × 20 ms = 0.30 s。静止历史未必能唯一辨识惯量。</p>
+</PlayFigure>

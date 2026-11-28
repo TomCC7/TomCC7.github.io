@@ -1,0 +1,31 @@
+---
+import SitePage from '../layouts/SitePage.astro';
+import ProjectCard from '../components/ProjectCard.astro';
+import PublicationRow from '../components/PublicationRow.astro';
+import { projects, publications } from '../content/site/catalog';
+const spotlight = projects.find(p => p.spotlight);
+---
+<SitePage title="Che Chen" description="Che Chen — robot learning and the software that brings models to real robots. Projects, research and open source." home>
+  <section class="site-intro site-home" aria-labelledby="intro-title">
+    <p class="site-kicker">Robotics / Software / Exploration</p>
+    <h1 id="intro-title">Che Chen <span class="site-name-divider">/</span> <span lang="zh">陈澈</span></h1>
+    <p class="site-lede">I’m C.C., a robotics engineer at Dimensional.</p>
+    <p>I work across robot learning and robotics software.</p>
+    <div class="site-links"><a class="site-button site-button-strong" href="/projects/">Explore projects →</a><a class="site-button" href="https://github.com/TomCC7">GitHub ↗</a></div>
+  </section>
+  <section class="site-section" aria-labelledby="work-title">
+    <div class="site-section-title"><h2 id="work-title">Work</h2><a href="/work/dimos/">Work details →</a></div>
+    <h3>Dimensional</h3>
+    <p class="site-kicker">Member of Technical Staff · June 2026–present · San Francisco</p>
+    <p>I develop tools for collecting demonstrations, running learned policies and connecting them to robot hardware through <a href="https://github.com/dimensionalOS/dimos">dimOS</a>, our open-source robotics platform.</p>
+  </section>
+  <section class="site-section" aria-labelledby="projects-title">
+    <div class="site-section-title"><h2 id="projects-title">Selected projects</h2><a href="/projects/">All projects →</a></div>
+    {spotlight && <ProjectCard project={spotlight} featured />}
+    <div class="site-cards">{projects.filter(p => p.featured && !p.spotlight).map(p => <ProjectCard project={p} />)}</div>
+  </section>
+  <section class="site-section" aria-labelledby="research-title">
+    <div class="site-section-title"><h2 id="research-title">Research</h2><a href="/publications/">All publications →</a></div>
+    {publications.map(p => <PublicationRow paper={p} />)}
+  </section>
+</SitePage>

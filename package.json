@@ -1,33 +1,76 @@
 {
-  "name": "minimal-mistakes",
-  "version": "3.4.2",
-  "description": "Minimal Mistakes Jekyll theme npm build scripts",
+  "name": "research-article-template",
+  "version": "1.0.0",
+  "description": "A modern, interactive template for scientific writing that brings papers to life with web-native features",
+  "keywords": [
+    "research",
+    "scientific-writing",
+    "template",
+    "markdown",
+    "mdx",
+    "astro",
+    "interactive",
+    "academic",
+    "distill",
+    "web-native"
+  ],
+  "homepage": "https://huggingface.co/spaces/tfrere/research-article-template",
   "repository": {
     "type": "git",
-    "url": "git://github.com/mmistakes/minimal-mistakes.git"
+    "url": "https://huggingface.co/spaces/tfrere/research-article-template"
   },
-  "keywords": [
-    "jekyll",
-    "theme",
-    "minimal"
-  ],
-  "author": "Michael Rose",
-  "license": "MIT",
   "bugs": {
-    "url": "https://github.com/mmistakes/minimal-mistakes/issues"
+    "url": "https://huggingface.co/spaces/tfrere/research-article-template/discussions"
   },
-  "homepage": "https://mmistakes.github.io/minimal-mistakes/",
-  "engines": {
-    "node": ">= 0.10.0"
+  "author": {
+    "name": "Thibaud Frere",
+    "url": "https://huggingface.co/tfrere"
+  },
+  "license": "CC-BY-4.0",
+  "private": false,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build && node scripts/legacy-paths.mjs",
+    "preview": "astro preview",
+    "test": "node scripts/verify-site.mjs"
   },
   "devDependencies": {
-    "npm-run-all": "^1.7.0",
-    "onchange": "^2.2.0",
-    "uglify-js": "^2.6.1"
+    "@astrojs/mdx": "^3.1.9",
+    "@astrojs/svelte": "^5.5.0",
+    "astro": "^4.10.0",
+    "pagedjs": "^0.4.3",
+    "parse5": "^7.3.0",
+    "playwright": "^1.55.0",
+    "postcss": "^8.5.6",
+    "postcss-custom-media": "^11.0.6",
+    "postcss-preset-env": "^10.3.1",
+    "rehype-autolink-headings": "^7.1.0",
+    "rehype-citation": "^2.3.1",
+    "rehype-katex": "^7.0.1",
+    "rehype-slug": "^6.0.0",
+    "remark-directive": "^3.0.0",
+    "remark-footnotes": "^4.0.1",
+    "remark-math": "^6.0.0",
+    "svelte": "^4.2.19"
   },
-  "scripts": {
-    "uglify": "uglifyjs assets/js/vendor/jquery/jquery-1.12.4.min.js assets/js/plugins/jquery.fitvids.js assets/js/plugins/jquery.greedy-navigation.js assets/js/plugins/jquery.magnific-popup.js assets/js/plugins/jquery.smooth-scroll.min.js assets/js/plugins/stickyfill.min.js assets/js/_main.js -c -m -o assets/js/main.min.js",
-    "watch:js": "onchange \"assets/js/**/*.js\" -e \"assets/js/main.min.js\" -- npm run build:js",
-    "build:js": "npm run uglify"
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@astrojs/sitemap": "^3.7.0",
+    "@zumer/snapdom": "^2.0.1",
+    "buffer": "^6.0.3",
+    "d3": "^7.9.0",
+    "docx": "^9.5.1",
+    "fonteditor-core": "^2.6.3",
+    "html2canvas": "^1.4.1",
+    "jszip": "^3.10.1",
+    "katex": "^0.16.22",
+    "looks-same": "^10.0.1",
+    "opentype.js": "^1.3.4",
+    "prism-themes": "^1.9.0",
+    "sharp": "^0.33.5",
+    "stream-browserify": "^3.0.0"
   }
 }

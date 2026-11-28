@@ -1,0 +1,11 @@
+---
+import '../../styles/superreach-supplement.css';
+const { id, number, title } = Astro.props;
+---
+<script is:inline src="/openyam/superreach.js" defer></script>
+<figure id={id} class="sr-figure" aria-labelledby={`${id}-title`}>
+  <header data-no-toc><span class="sr-eyebrow">交互图 {number}</span><h3 id={`${id}-title`}>{title}</h3></header>
+  <div class="sr-body"><slot /></div>
+  <p class="sr-hint">Browse 浏览模式：按钮、滑条或正文词语可联动。Annotate 批注模式：正文可直接划词；拖选不会切换预设。</p>
+  <figcaption><slot name="caption" /></figcaption>
+</figure>

@@ -1,0 +1,33 @@
+---
+import '../styles/global.css';
+import SiteNav from '../components/SiteNav.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import ThemeInit from '../components/ThemeInit.astro';
+const { title, description, kicker, home = false, back, backLabel } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+---
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{home ? title : `${title} · Che Chen`}</title>
+    {description && <meta name="description" content={description} />}
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/images/favicon.ico" />
+    <ThemeInit />
+  </head>
+  <body class="site-page">
+    <SiteNav />
+    <main id="main" class="site-wrap site-main" tabindex="-1">
+      {!home && <header class="site-intro">
+        {back && <a class="site-back" href={back}>← {backLabel}</a>}
+        {kicker && <p class="site-kicker">{kicker}</p>}
+        <h1>{title}</h1>
+        <slot name="intro" />
+      </header>}
+      <slot />
+    </main>
+    <SiteFooter />
+  </body>
+</html>

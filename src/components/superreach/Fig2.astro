@@ -1,0 +1,8 @@
+---
+import PlayFigure from "./PlayFigure.astro";
+---
+<PlayFigure id="sr-reward" number={2} title="远处接近，近处刹停">
+<div class="segmented" aria-label="奖励预设"><button data-preset="away">远离目标</button><button data-preset="approach">远处接近</button><button data-preset="brake" aria-pressed="true">近处快冲</button><button data-preset="stopped">已停稳</button></div>
+<div class="sr-columns"><div><label>末端距离（mm）<input data-key="distance" type="range" min="0" max="150" step="1" value="30" /></label><svg data-reward-curve viewBox="0 0 400 220" role="img" aria-label="三种位置奖励随距离变化；蓝色实线最终项，橙色虚线指数项，灰色点线 Charbonnier 示例"></svg><dl data-slope-readings class="sr-readings" aria-live="polite"></dl></div><div><svg data-phase viewBox="0 0 400 260" role="img" aria-label="静态目标的误差速度相图；可用下方滑条调节"></svg><label>关节误差 e（rad）<input data-key="error" type="range" min="-1" max="1" step="0.01" value="0.05" /></label><label>相对速度 v（rad/s）<input data-key="velocity" type="range" min="-2" max="2" step="0.01" value="-1" /></label><dl data-phase-readings class="sr-readings" aria-live="polite"></dl></div></div><p>静态目标 dq_ref = 0；这里展示单轴在六轴取均值前的分数，尚未乘 Δt。±1.5 rad/s 是评分目标的修正范围。</p>
+<p slot="caption">远离目标时 e·v > 0，离目标项扣分；同样速度越靠近目标，制动成本越高。图中只计算评分。趋近速度 dq_star 不进入执行器；策略动作始终是六维位置目标 q_des。</p>
+</PlayFigure>

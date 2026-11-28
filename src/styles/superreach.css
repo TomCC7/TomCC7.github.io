@@ -1,0 +1,18 @@
+[data-site-research] .research-label { margin: clamp(42px, 6vw, 80px) auto 0; text-align: center; }
+[data-site-research] .research-label a { color: inherit; text-decoration-color: var(--primary-color); text-underline-offset: .2em; }
+[data-site-research] .hero { padding-top: 18px; }
+[data-site-research] .hero-title { text-wrap: balance; }
+[data-site-research] #main { min-width: 0; overflow-wrap: anywhere; }
+[data-site-research] main :not(pre, td, th) > code { white-space: normal; overflow-wrap: anywhere; }
+[data-site-research] main figure { margin: 1.5em 0; }
+[data-site-research] main figure img { max-width: 100%; width: 100%; height: auto; border: 1px solid var(--border-color); border-radius: 8px; background: #fff; }
+[data-site-research] main figcaption { font-size: .9rem; margin: .65em 0 0; color: var(--muted-color); }
+[data-site-research] .superreach-previews { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-block: 1.5em; }
+[data-site-research] .superreach-previews figure { margin: 0; }
+[data-site-research] .sandbox-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 1em 0; }
+[data-site-research] .sandbox-actions .button { border: 1px solid var(--border-color); color: var(--text-color); min-height: 44px; text-decoration: underline; text-decoration-color: var(--primary-color); text-underline-offset: .2em; }
+[data-site-research] .sandbox-frame { display: block; width: 100%; height: clamp(610px, 75vh, 740px); margin: 1em 0; border: 1px solid var(--border-color); border-radius: 8px; background: var(--surface-bg); }
+[data-site-research] main a:not(.button):not(.heading-anchor) { text-decoration: underline; text-decoration-color: var(--primary-color); text-underline-offset: .2em; color: inherit; background: none; border: 0; }
+[data-site-research] footer.footer .citation { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 520px) { [data-site-research] .superreach-previews { grid-template-columns: minmax(0, 1fr); } }
+@media print { .site-mast, .site-foot { display: none; } }

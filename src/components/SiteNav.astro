@@ -1,0 +1,16 @@
+---
+import ThemeToggle from './ThemeToggle.astro';
+import '../styles/site.css';
+const path = Astro.url.pathname;
+const links = [['/projects/', 'Projects'], ['/publications/', 'Publications']];
+---
+<a class="site-skip" href="#main">Skip to content</a>
+<header class="site-mast">
+  <div class="site-wrap site-mast-inner">
+    <a class="site-brand" href="/" aria-current={path === '/' ? 'page' : undefined}>Che Chen</a>
+    <nav aria-label="Main navigation">
+      {links.map(([href, label]) => <a href={href} aria-current={path === href ? 'page' : undefined} data-section={path.startsWith(href) || (href === '/publications/' && path.startsWith('/publication/')) ? 'active' : undefined}>{label}</a>)}
+    </nav>
+    <ThemeToggle />
+  </div>
+</header>

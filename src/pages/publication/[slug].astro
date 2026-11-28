@@ -1,0 +1,17 @@
+---
+import SitePage from '../../layouts/SitePage.astro';
+import { publications } from '../../content/site/catalog';
+export function getStaticPaths() {
+  return publications.map(p => ({ params: { slug: p.permalink.split('/').at(-1) }, props: {paper: p} }));
+}
+const { paper: p } = Astro.props;
+const { Content } = p;
+---
+<SitePage title={p.title} description={p.excerpt} kicker={`${p.year} / ${p.venue}`} back="/publications/" backLabel="All publications">
+  <p slot="intro" class="site-lede">{p.authors}</p>
+  <div class="site-prose">
+    <div class="site-links"><a class="site-button site-button-strong" href={p.paperurl}>Read the paper ↗</a><a class="site-button" href={p.link}>Project site ↗</a></div>
+    <Content />
+    {p.cover && <a href={`/images/${p.cover.replace(/^\//, '')}`}>Supporting figure ↗</a>}
+  </div>
+</SitePage>

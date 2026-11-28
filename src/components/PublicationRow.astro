@@ -1,0 +1,11 @@
+---
+const { paper: p } = Astro.props;
+---
+<article class="site-paper">
+  <p class="site-kicker">{p.year} / {p.venue}</p>
+  <div>
+    <h3><a href={p.url}>{p.title}</a></h3>
+    <p class="site-muted">{p.authors}</p>
+    <div class="site-links"><a href={p.paperurl}>Paper ↗</a><a href={p.link}>Project ↗</a><a href={p.url}>Abstract →</a></div>
+  </div>
+</article>

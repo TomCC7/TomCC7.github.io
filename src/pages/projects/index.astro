@@ -1,0 +1,21 @@
+---
+import SitePage from '../../layouts/SitePage.astro';
+import ProjectCard from '../../components/ProjectCard.astro';
+import { projects } from '../../content/site/catalog';
+const description = 'Personal projects in robotics, hardware and developer tools.';
+---
+<SitePage title="Projects" kicker="Robotics / Projects" description={description}>
+  <p class="site-lede" slot="intro">{description}</p>
+  <section class="site-section" aria-labelledby="featured-projects">
+    <h2 id="featured-projects">Featured project</h2>
+    {projects.filter(p => p.spotlight).map(p => <ProjectCard project={p} featured />)}
+  </section>
+  <section class="site-section" aria-labelledby="tooling">
+    <h2 id="tooling">Robotics &amp; tooling</h2>
+    <div class="site-cards">{projects.filter(p => p.era === 'portfolio' && !p.spotlight).map(p => <ProjectCard project={p} />)}</div>
+  </section>
+  <section class="site-section" aria-labelledby="earlier">
+    <h2 id="earlier">Earlier projects</h2>
+    <div class="site-cards">{projects.filter(p => p.era !== 'portfolio').map(p => <ProjectCard project={p} />)}</div>
+  </section>
+</SitePage>

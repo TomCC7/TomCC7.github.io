@@ -1,0 +1,42 @@
+---
+import Article, { frontmatter as paper } from '../content/article.mdx';
+import Hero from '../components/Hero.astro';
+import MetaColumns from '../components/MetaColumns.astro';
+import Footer from '../components/Footer.astro';
+import Seo from '../components/Seo.astro';
+import Toc from '../components/Toc.astro';
+import SiteNav from '../components/SiteNav.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import ThemeInit from '../components/ThemeInit.astro';
+import 'katex/dist/katex.min.css';
+import '../styles/global.css';
+import '../styles/superreach.css';
+const { title, description, authors, published, tags, links } = paper;
+const year = published.slice(0, 4);
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const citationText = `Chen, Che (${year}). ${title}. ${canonical}`;
+const bibtex = `@misc{chen${year}superreach,\n  title = {${title}},\n  author = {Chen, Che},\n  year = {${year}},\n  url = {${canonical}}\n}`;
+---
+<!doctype html>
+<html lang="en" data-theme="light" data-template="article" data-site-research>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/images/favicon.ico" />
+    <link rel="canonical" href={canonical} />
+    <Seo title={title} description={description} authors={authors.map(a => a.name)} published={published} tags={tags} image={new URL(paper.seoThumbImage, Astro.site).href} />
+    <ThemeInit />
+  </head>
+  <body>
+    <SiteNav />
+    <p class="site-kicker research-label"><a href="/projects/">Projects</a> / Research article</p>
+    <Hero title={title} titleRaw={title} description={description} banner={false} />
+    <MetaColumns authors={authors} published={published} showPdf={false} pdfFilename="superreach.pdf" citationText={citationText} bibtex={bibtex} links={links} />
+    <section class="content-grid">
+      <Toc expanded />
+      <main id="main" tabindex="-1"><Article /></main>
+    </section>
+    <Footer citationText={citationText} bibtex={bibtex} template="article" />
+    <SiteFooter />
+  </body>
+</html>

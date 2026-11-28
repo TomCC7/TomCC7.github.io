@@ -1,0 +1,16 @@
+import Fig4 from "../../components/superreach/Fig4.astro";
+import Note from "../../components/Note.astro";
+
+<h2 id="sr-response-chapter">4. 把到点、跟踪和突然换目标放进同一个闭环</h2>
+
+最早我们在 MetalArm 右臂上做了 PolicyIK 式的 PPO 基线：离线筛出可达末端位姿，在线从目标库抽样，让策略学会到点并保持。动作是累加到上一拍关节命令上的增量，零增量就是沿用上一拍命令。换到 OpenYAM，我们重新生成了连续参考轨迹，让策略学会跟随运动中的目标。但跟踪训练常从参考附近起步，旧规则又在末端偏差超过 5 cm 或 20° 时结束回合。远目标一出现，回合就可能结束，策略看不到接下来接近和刹停的回报。 [3](https://arxiv.org/abs/2611.05372)
+
+最终训练以 **40% TRACK、20% HOLD、40% STEP** 采样。TRACK 跟随连续参考，HOLD 保持固定目标，STEP 从独立选取的初始构型出发，并在回合中突然换到另一可达目标。切换时保留机械臂状态、历史和负载，物理仿真与世界模型按同一时序换目标。三种模式都取消了跟踪误差终止，保留物理异常检查和 300 拍时限。策略因此能在训练里经历一次完整的接近和收尾，而不是只看到目标跳走的第一拍。
+
+以 **17,000 次策略更新**的纯位置检查点为例，原生 MuJoCo 的静态 HOME 测试中，0、0.5、1、2 kg 的 6 秒末帧位置误差分别为 **2.60、2.28、2.53、2.28 mm**。595 mm 目标跳变在 0、1、2 kg 下的末帧位置误差分别为 **2.22、6.43、4.67 mm**；其中 2 kg 工况沿阶跃方向的最大超调为 <span class="part-ref" role="button" tabindex="0" data-figure="sr-response" data-preset="peak" aria-controls="sr-response">10.11 mm</span>。
+
+<Fig4 />
+
+同一个策略在仿真里接住了近 60 cm 的目标突变，也能在空载到 2 kg 的四档负载下保持到毫米级。重载阶跃的两个数字要放在一起看：<span class="part-ref" role="button" tabindex="0" data-figure="sr-response" data-preset="final" aria-controls="sr-response">4.67 mm</span> 说的是最后停得多准，**10.11 mm** 说的是途中冲过了多远。
+
+<Note title="如何读这两个误差">超调取沿阶跃方向越过目标的最大距离；末帧误差取 6 秒末端到目标的三维距离。两项均来自仿真。</Note>

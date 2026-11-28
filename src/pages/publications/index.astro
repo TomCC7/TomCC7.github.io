@@ -1,0 +1,12 @@
+---
+import SitePage from '../../layouts/SitePage.astro';
+import PublicationRow from '../../components/PublicationRow.astro';
+import { publications } from '../../content/site/catalog';
+const description = 'Research on safe motion planning and control for robotic manipulators.';
+---
+<SitePage title="Publications" kicker="Robotics / Research" description={description}>
+  <p class="site-lede" slot="intro">{description}</p>
+  <section class="site-section" aria-label="Publications">
+    {publications.map(p => <PublicationRow paper={p} />)}
+  </section>
+</SitePage>

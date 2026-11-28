@@ -1,0 +1,28 @@
+---
+import SitePage from '../layouts/SitePage.astro';
+import { pages, directory, projects, publications } from '../content/site/catalog';
+export function getStaticPaths() {
+  return pages.filter(p => p.id !== '404').map(p => ({ params: {legacy: p.url.replace(/^\//, '').replace(/\/$/, '')}, props: {page: p} }));
+}
+const {page: p} = Astro.props;
+const {Content} = p;
+const list = ['sitemap','page-archive'].includes(p.id) ? directory : [];
+const collections = ['sitemap','collection-archive'].includes(p.id);
+const empty: Record<string, string> = {
+  'year-archive': 'There are no blog posts in this archive.', 'teaching': 'No teaching entries are listed.', 'talks': 'No talks are listed.',
+  'tag-archive': 'No posts are tagged.', 'category-archive': 'No posts are categorized.',
+};
+---
+<SitePage title={p.title} description={p.excerpt} kicker={p.id === 'dimos' ? 'Robotics / Work' : undefined}>
+  <div class="site-prose">
+    <Content />
+    {empty[p.id] && <p>{empty[p.id]}</p>}
+    {p.id === 'talks' && <p><a href="/talkmap.html">Talk map →</a></p>}
+    {p.id === 'portfolio' && <p><a href="/projects/">Browse the project portfolio →</a></p>}
+    {!!list.length && <ul>{list.map(x => <li><a href={x.url}>{x.title}</a></li>)}</ul>}
+    {collections && <Fragment>
+      <h2>Publications</h2><ul>{publications.map(x => <li><a href={x.url}>{x.title}</a></li>)}</ul>
+      <h2>Projects</h2><ul>{projects.map(x => <li><a href={x.url}>{x.title}</a></li>)}</ul>
+    </Fragment>}
+  </div>
+</SitePage>

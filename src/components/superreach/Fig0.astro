@@ -1,0 +1,12 @@
+---
+import PlayFigure from "./PlayFigure.astro";
+---
+<PlayFigure id="sr-loop" number={0} title="每 20 ms，闭环走一拍">
+<div class="segmented" aria-label="循环模式"><button data-preset="deploy" aria-pressed="true">部署</button><button data-preset="fit">回放拟合</button><button data-preset="bptt">想象优化 · BPTT</button></div>
+<div class="sr-flow" data-loop-flow><span>目标 + 最新反馈</span><b>→</b><span>Actor → q_des (6D)</span><b>→</b><span>位置 PD</span><b>→</b><span>物理步进</span><b>→</b><span>新反馈 ↺</span></div>
+<label>控制拍内的物理子步 <input data-key="substep" type="range" min="1" max="10" value="1" /></label><button data-preset="next">下一子步</button>
+<dl class="sr-readings" aria-live="polite"><div><dt>控制频率</dt><dd>50 Hz / 20 ms</dd></div><div><dt>物理步长</dt><dd>10 × 2 ms</dd></div><div><dt>当前解释</dt><dd><output data-loop-output>第 1 / 10 子步；同一条命令保持 20 ms。</output></dd></div></dl>
+<p>反馈历史：0.30 s · 想象训练：0.64 s · 回合上限：300 拍。三者是不同的时间跨度。</p>
+
+<p slot="caption">部署时每 20 ms 读反馈、发一次六维位置命令 q_des；训练时固定世界模型参数，让未来 32 拍的回报梯度反传给 Actor。运行时不预知下一目标，也不运行世界模型。</p>
+</PlayFigure>

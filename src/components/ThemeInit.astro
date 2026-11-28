@@ -1,0 +1,8 @@
+<script is:inline>
+  (() => {
+    let saved;
+    try { saved = localStorage.getItem('theme'); } catch {}
+    const mode = saved === 'dark' || saved === 'light' ? saved : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    document.documentElement.dataset.theme = mode;
+  })();
+</script>
