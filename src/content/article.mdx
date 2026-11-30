@@ -14,8 +14,6 @@ tags: [robotics, robot control, online system identification]
 links:
   - label: "Live Sandbox"
     url: "#live-sandbox"
-  - label: "Metal Arm"
-    url: "https://playercc7-superreach.static.hf.space/?robot=metal-arm"
   - label: "GitHub"
     url: "https://github.com/TomCC7/superreach"
 ---
@@ -24,22 +22,21 @@ links:
 
 <div class="superreach-previews">
 <figure>
-  <img src='/images/superreach/sandbox-openyam.png' width="1440" height="900" loading="lazy" alt="OpenYAM robot in the browser with simulation controls and a live TCP tracking plot" />
-  <figcaption><strong>Figure 1.</strong> OpenYAM in the SuperReach browser sandbox.</figcaption>
+  <img src='/images/superreach/sandbox-openyam-workstation.png' width="1440" height="900" loading="lazy" alt="OpenYAM robot in the live browser workstation with a 3D target handle, simulation controls, and a reference trajectory selector" />
+  <figcaption><strong>Figure 1.</strong> The live OpenYAM workstation in simulation mode.</figcaption>
 </figure>
 <figure>
   <img src='/images/superreach/sandbox-metal.png' width="1440" height="900" loading="lazy" alt="MakerMods Metal Arm in the browser with simulation controls and a live TCP tracking plot" />
-  <figcaption><strong>Figure 2.</strong> MakerMods Metal Arm in the same sandbox.</figcaption>
+  <figcaption><strong>Figure 2.</strong> MakerMods Metal Arm in the earlier browser simulator.</figcaption>
 </figure>
 </div>
 
 ## Live sandbox
 
-Run the OpenYAM policy in your browser. The sandbox also includes a Metal Arm checkpoint. Both are simulations, not hardware tests.
+Run the OpenYAM policy in your browser. The embedded workstation starts in MuJoCo simulation and does not connect to hardware. The Metal Arm results below are from simulation benchmarks.
 
 <div class="actions sandbox-actions">
-  <a class="button button-primary" href="https://playercc7-superreach.static.hf.space/" target="_blank" rel="noopener">Open Full Screen (OpenYAM) ↗</a>
-  <a class="button" href="https://playercc7-superreach.static.hf.space/?robot=metal-arm" target="_blank" rel="noopener">Open Metal Arm Directly ↗</a>
+  <a class="button button-primary" href="https://playercc7-superreach.static.hf.space/index.html" target="_blank" rel="noopener">Open Full Screen (OpenYAM) ↗</a>
   <a class="button" href="https://github.com/TomCC7/superreach" target="_blank" rel="noopener">GitHub Source ↗</a>
 </div>
 <iframe class="sandbox-frame" id="live-sandbox-frame" src="https://playercc7-superreach.static.hf.space/index.html" width="900" height="740" title="SuperReach live OpenYAM robotics sandbox on Hugging Face" loading="lazy" allowFullScreen></iframe>

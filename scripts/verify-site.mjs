@@ -31,7 +31,7 @@ const names = {
 let browser;
 await mkdir(evidence,{recursive:true});
 try {
-  const options = {headless:true,args:['--enable-unsafe-swiftshader']};
+  const options = {headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']};
   if (process.env.CHROMIUM_PATH) options.executablePath = process.env.CHROMIUM_PATH;
   browser = await chromium.launch(options);
   report.version = browser.version();
@@ -94,11 +94,13 @@ try {
         assert.deepEqual(errors,[],route);
         if (route === article) {
           const figureBackgrounds = await page.locator('main figure img[src$=".svg"]').evaluateAll(images => images.map(img => getComputedStyle(img).backgroundColor));
-          assert.deepEqual(figureBackgrounds,['rgb(255, 255, 255)','rgb(255, 255, 255)']);
-          assert.equal(await page.locator('main table').count(),3);
-          assert.equal(await page.locator('main figure').count(),5);
+          assert.deepEqual(figureBackgrounds,Array(3).fill('rgb(255, 255, 255)'));
+          assert.equal(await page.locator('main table').count(),5);
+          assert.equal(await page.locator('main figure').count(),6);
+          const screenshot = page.locator('main img[src$="sandbox-openyam-workstation.png"]');
+          assert.deepEqual(await screenshot.evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight];}),[1440,900]);
           const text = await page.locator('main').innerText();
-          assert.match(text,/0\.19 mm/); assert.match(text,/0\.0% peak torque margin/); assert.match(text,/controlled hardware benchmarking/);
+          assert.match(text,/0\.095 mm/); assert.match(text,/0\.0% minimum peak torque margin/); assert.match(text,/Real-Hardware Evaluation/);
           await page.locator('#toc a[href="#results"]').waitFor({state:'attached'});
           if (device==='mobile') {
             await page.locator('#live-sandbox').evaluate(el=>el.scrollIntoView());
@@ -136,31 +138,30 @@ try {
   page.on('console', m => {if (m.type()==='error') externalIssues.add(m.text())});
   try {
     await page.goto(base + article, {waitUntil:'domcontentloaded'});
+    await page.locator('img[src$="sandbox-openyam-workstation.png"]').scrollIntoViewIfNeeded();
     const iframe = page.locator('#live-sandbox-frame');
-    await page.bringToFront();
-    await iframe.evaluate(el => el.scrollIntoView({block:'center', behavior:'instant'}));
-    await page.waitForFunction(()=>{ const r=document.getElementById('live-sandbox-frame').getBoundingClientRect(); return r.top>=0 && r.bottom<=innerHeight; });
+    await iframe.scrollIntoViewIfNeeded();
     const inner = await (await iframe.elementHandle()).contentFrame();
-    await inner.waitForLoadState('domcontentloaded', {timeout:12000});
-    await inner.locator('#worker-hz').waitFor({timeout:16000});
-    await inner.locator('#run:enabled').waitFor({timeout:30000});
-    report.sandbox.initial = await inner.evaluate(()=>({running:window.demo?.state?.running, tick:window.demo?.state?.tick, hz:window.demo?.state?.tick_hz, label:document.querySelector('#run').textContent}));
-    if (!report.sandbox.initial.running) await inner.locator('#run').click({timeout:5000});
-    await inner.waitForFunction(()=>window.demo?.state?.running && window.demo.state.tick > 10,null,{polling:200,timeout:20000});
-    const start = await inner.evaluate(()=>({sim:window.demo.state.time, tick:window.demo.state.tick, wall:performance.now()}));
-    await page.waitForTimeout(4000);
-    const end = await inner.evaluate(()=>({sim:window.demo.state.time, tick:window.demo.state.tick, wall:performance.now(), worker:window.demo.state.tick_hz, status:document.querySelector('#status').textContent.trim()}));
-    assert.ok(end.tick > start.tick);
-    await inner.locator('#run').click({timeout:5000});
-    await inner.waitForFunction(()=>window.demo?.state?.running===false,null,{polling:200,timeout:5000});
-    await inner.locator('#run').click({timeout:5000});
-    await inner.waitForFunction(()=>window.demo?.state?.running===true,null,{polling:200,timeout:5000});
-    report.sandbox = {status:'ready', url:inner.url(), sample:end, elapsedSeconds:(end.wall-start.wall)/1000, simulationSeconds:end.sim-start.sim, policyHzInSim:(end.tick-start.tick)/(end.sim-start.sim), observedWallHz:(end.tick-start.tick)*1000/(end.wall-start.wall), pauseResume:true, errors:[...externalIssues]};
+    await inner.waitForFunction(()=>window.demo?.ready && demo.state?.tick > 10 && demo.renderFrames > 2,null,{timeout:30000});
+    assert.equal(await inner.locator('#target-backend').inputValue(),'sim');
+    await inner.locator('#preset').selectOption('reach');
+    await inner.waitForFunction(()=>demo.state.preset==='reach' && !demo.state.trajectoryPlaying);
+    await inner.locator('#trajectory-play').click();
+    await inner.waitForFunction(()=>demo.state.trajectoryTime>.2);
+    await inner.locator('#trajectory-pause').click();
+    await inner.waitForFunction(()=>!demo.state.trajectoryPlaying);
+    const paused = await inner.evaluate(()=>demo.state.trajectoryTime);
+    await inner.locator('#trajectory-play').click();
+    await inner.waitForFunction(t=>demo.state.trajectoryTime>t+.1,paused);
+    const sample = await inner.evaluate(()=>({tick:demo.state.tick, checkpoint:demo.state.checkpoint, trajectoryTime:demo.state.trajectoryTime, errors:[...browserErrors,...demo.errors]}));
+    assert.deepEqual([...externalIssues,...sample.errors],[]);
+    report.sandbox = {status:'ready',url:inner.url(),sample,pauseResume:true,errors:[]};
     await iframe.screenshot({path:join(evidence,'superreach-sandbox-live.png'),timeout:15000});
   } catch (ex) {
     const frame = page.frames().find(f => f.url().includes('.hf.space'));
     const diagnostics = await frame?.evaluate(() => ({ status: document.querySelector('#status')?.textContent, engine:document.querySelector('#engine')?.textContent, button:document.querySelector('#run')?.textContent, browserErrors:window.browserErrors, module:document.querySelector('script[type=module]')?.src, resources:performance.getEntriesByType('resource').map(r=>r.name).slice(-15) })).catch(e=>({error:e.message}));
     report.sandbox = {status:'not verified', error:ex.message, frameUrls:page.frames().map(f=>f.url()), errors:[...externalIssues], diagnostics};
+    report.problems.push(`Live sandbox: ${ex.message}`);
   }
 } catch (e) { report.problems.push(e.stack || String(e)); }
 finally {
