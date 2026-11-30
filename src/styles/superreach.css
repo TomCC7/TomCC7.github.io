@@ -6,6 +6,8 @@
 [data-site-research] main :not(pre, td, th) > code { white-space: normal; overflow-wrap: anywhere; }
 [data-site-research] main figure { margin: 1.5em 0; }
 [data-site-research] main figure img { max-width: 100%; width: 100%; height: auto; border: 1px solid var(--border-color); border-radius: 8px; background: #fff; }
+[data-site-research] main .openyam-hardware-chart img { color-scheme: light; }
+[data-site-research][data-theme="dark"] main .openyam-hardware-chart img { color-scheme: dark; }
 [data-site-research] main figcaption { font-size: .9rem; margin: .65em 0 0; color: var(--muted-color); }
 [data-site-research] .superreach-previews { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-block: 1.5em; }
 [data-site-research] .superreach-previews figure { margin: 0; }

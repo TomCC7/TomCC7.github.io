@@ -155,8 +155,42 @@ Across all 129 Metal Arm cases, `stage2_joint_submm` 20k scored:
 
 Compared with the previous Metal Arm 20k checkpoint, `JOINT_6D` cut its full-episode mean from 22.533 to 11.291 mm and reached sub-millimeter error at all three stationary HOME loads. `EEF_6D` and `XYZ_ONLY` retained sub-millimeter HOME holds and improved their full-suite mean and mean-of-case-P95; their full-suite medians rose slightly, and the payload-jump and delay-jitter case means also rose slightly. Sub-millimeter holds do not imply sub-millimeter tracking under noise or during transients.
 
+## Real-Hardware Evaluation (OpenYAM)
+
+We evaluated SuperReach on a physical OpenYAM at **0 g and 500 g of added payload**, with one recording per controller, load, and supported task on November 29. SuperReach ran `policy_e6_submm_20k.onnx` (`e6-submm@20k`). The `pd_gravcomp` baseline sent the current joint reference directly to the same fixed-gain MIT PD servos, with zero target velocity and feedforward torque from the nominal empty-arm gravity model evaluated at the measured joint angles. It did not estimate the payload or run a policy. It does not track moving Cartesian references, so there is no PD Pose result at either load.
+
+- **Hold (`JOINT_6D`):** anchor → extended reach → elevated → yawed reach → wrist tilt → anchor. Six 10 s dwells with cosine-blended transitions capped at 0.30 rad/s. The score includes transitions.
+- **Joint (`JOINT_6D`):** separate ±0.25 rad sweeps of joints 1–4 at 0.30 rad/s peak, then combined sweeps at 0.30, 0.60, and 1.00 rad/s peak, with 2 s settles.
+- **Pose (`EEF_6D`):** 60 mm radius circles in the YZ plane at 0.05, 0.15, and 0.25 m/s peak, cosine-blended ±50 mm vertical excursions with 2 s dwells, and ±15° roll, pitch, and yaw sweeps.
+
+**Hardware TCP position and orientation come from joint-encoder forward kinematics, not an external optical tracker.** We scored the main benchmark in each recording, excluding the separate prelude, and matched measurements to references by their shared tick timestamp. Position error is the Euclidean TCP distance; signed ΔZ is measured minus reference (negative means droop); orientation error is the angle of the relative rotation.
+
+| Load | Task | Controller | TCP mean (mm) | TCP p95 (mm) | Mean ΔZ (mm) | Orientation p95 (°) | Rate (Hz) |
+|---:|---|---|---:|---:|---:|---:|---:|
+| 0 g | Hold | `pd_gravcomp` | 14.14 | 23.24 | +3.10 | 3.42 | 48.34 |
+| 0 g | Hold | SuperReach | 2.33 | 5.26 | -0.36 | 0.66 | 48.37 |
+| 0 g | Joint | `pd_gravcomp` | 13.20 | 28.01 | +1.12 | 3.70 | 48.39 |
+| 0 g | Joint | SuperReach | 2.49 | 7.55 | -0.18 | 0.92 | 48.34 |
+| 0 g | Pose | SuperReach | 2.81 | 8.03 | -0.13 | 2.08 | 48.38 |
+| 500 g | Hold | `pd_gravcomp` | 34.37 | 58.68 | -33.54 | 7.76 | 48.32 |
+| 500 g | Hold | SuperReach | 2.90 | 5.53 | -1.62 | 0.79 | 48.39 |
+| 500 g | Joint | `pd_gravcomp` | 40.21 | 64.00 | -38.84 | 8.80 | 48.33 |
+| 500 g | Joint | SuperReach | 3.59 | 10.46 | -1.25 | 1.30 | 48.39 |
+| 500 g | Pose | SuperReach | 3.40 | 9.83 | -0.67 | 2.41 | 48.35 |
+
+At 500 g, SuperReach reduced mean TCP error from **34.37 to 2.90 mm** in Hold and from **40.21 to 3.59 mm** in Joint. The loaded Pose run averaged **3.40 mm** without a matched baseline.
+
+The nominal controller rate was **50 Hz**; accepted-command telemetry measured **48.32–48.39 Hz** across the ten runs. Warmed single-sample ONNX CPU inference on the Apple M5 Pro took **0.125 ms median / 0.142 ms p95** in offline replay, not including the hardware control loop.
+
+<figure className="openyam-hardware-chart">
+  <img src="/images/superreach/openyam-real-hardware.svg" width="860" height="486" loading="lazy" alt="Mean TCP error by task and payload; SuperReach is lower in all four paired comparisons. No PD results for moving Pose." />
+  <figcaption><strong>Figure 6.</strong> Mean TCP position error on physical OpenYAM, estimated by encoder forward kinematics. Both panels use the same scale. PD Pose was not run. <a href="/images/superreach/openyam-real-hardware.svg">Open the chart at full size</a>.</figcaption>
+</figure>
+
 ## Limitations and next steps
 
 `STEP` cases score the full motion after a sudden target jump. A few large transit errors pull up suite means more than medians. Excluding `STEP`, the clean Metal Arm means are 0.424 mm in `EEF_6D` and 0.673 mm in `JOINT_6D`. The `JOINT_6D` long-hold-memory mean fell from 38.949 mm in the previous Stage 2 to 18.956 mm.
 
-Preliminary real-hardware sanity checks are complete. The reported accuracy numbers are from simulation; the next step is controlled hardware benchmarking with external ground-truth tracking.
+On OpenYAM, **500 g dynamic `EEF_6D` tracking produced 4–5 Hz closed-loop chatter**, especially in joints 3 and 4. On the 0.15 m/s circle, the same peak appeared in both the issued targets and encoder motion. Swapping adjacent inputs in ONNX replay traced the dominant command variation to the 16-frame feedback history: history-only changes produced 25.7/25.9 mrad RMS in the 3–7 Hz band for J3/J4, versus 1.4/0.6 mrad for goal-only changes. Replaying a continuous reference with the same recorded histories left the oscillation in place. The loaded Pose run had no accepted-command interval over 25 ms, and consumed goals matched the smooth trajectory generator's sampled reference. The evidence points to the feedback loop rather than inference lag or reference discontinuities; it does not isolate which part of the policy–plant loop sets the frequency.
+
+Next steps are to reduce the loaded pose chatter and repeat the hardware tests with external ground-truth TCP tracking to measure error that joint encoders and the kinematic model cannot see.

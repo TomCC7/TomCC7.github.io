@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="486" viewBox="0 0 860 486" role="img" aria-labelledby="title desc">
+<title id="title">OpenYAM · Real-hardware evaluation</title>
+<desc id="desc">Mean TCP position error estimated by joint-encoder forward kinematics at 0 and 500 grams of added payload. Two panels use the same 0–50 mm scale. SuperReach has lower mean error in each paired Hold and Joint trial. Moving Cartesian Pose is shown for SuperReach only.</desc>
+<style>
+:root { color-scheme: light dark; --paper:#fff; --ink:#202923; --muted:#56635b; --line:#79847c; --grid:#d9ded6; --pd:#515e65; --policy:#14765c; }
+@media (prefers-color-scheme: dark) {
+  :root { --paper:#1b211e; --ink:#eef3ed; --muted:#bac7bd; --line:#89968d; --grid:#3c4740; --pd:#a9bac4; --policy:#54cfa8; }
+}
+.paper { fill:var(--paper); } .ink { fill:var(--ink); }
+.muted { fill:var(--muted); } .grid { stroke:var(--grid); } .zero { stroke:var(--line); }
+.pd { fill:var(--pd); } .e6 { fill:var(--policy); }
+</style>
+<rect class="paper" width="860" height="486"/>
+<g class="ink" font-family="system-ui,sans-serif" font-variant-numeric="tabular-nums">
+<text x="30" y="44" font-size="30" font-weight="700">OpenYAM · Real-hardware evaluation</text>
+<text x="30" y="74" font-size="18" class="muted">Mean TCP position error (mm) · Encoder forward kinematics</text>
+<rect x="31" y="96" width="16" height="16" rx="2" class="pd"/>
+<text x="55" y="110" font-size="18">PD + gravity compensation</text>
+<rect x="310" y="96" width="16" height="16" rx="2" class="e6"/>
+<text x="334" y="110" font-size="18">SuperReach (e6-submm@20k)</text>
+<text x="65" y="154" font-size="22" font-weight="650">0 g added payload</text>
+<path d="M65 384h350" class="zero"/>
+<text x="55" y="390" font-size="17" class="muted" text-anchor="end">0</text>
+<path d="M65 344h350" class="grid"/>
+<text x="55" y="350" font-size="17" class="muted" text-anchor="end">10</text>
+<path d="M65 304h350" class="grid"/>
+<text x="55" y="310" font-size="17" class="muted" text-anchor="end">20</text>
+<path d="M65 264h350" class="grid"/>
+<text x="55" y="270" font-size="17" class="muted" text-anchor="end">30</text>
+<path d="M65 224h350" class="grid"/>
+<text x="55" y="230" font-size="17" class="muted" text-anchor="end">40</text>
+<path d="M65 184h350" class="grid"/>
+<text x="55" y="190" font-size="17" class="muted" text-anchor="end">50</text>
+<text x="123" y="412" font-size="19" text-anchor="middle" font-weight="600">Hold</text>
+<rect class="pd" x="85" y="327.4509" width="30" height="56.5491" rx="2"><title>0 g · Hold · pd_gravcomp: 14.14 mm</title></rect>
+<text x="100" y="319.4509" font-size="16" text-anchor="middle" font-weight="650">14.14</text>
+<rect class="e6" x="131" y="374.6669" width="30" height="9.3331" rx="2"><title>0 g · Hold · e6: 2.33 mm</title></rect>
+<text x="146" y="366.6669" font-size="16" text-anchor="middle" font-weight="650">2.33</text>
+<text x="240" y="412" font-size="19" text-anchor="middle" font-weight="600">Joint</text>
+<rect class="pd" x="202" y="331.1884" width="30" height="52.8116" rx="2"><title>0 g · Joint · pd_gravcomp: 13.20 mm</title></rect>
+<text x="217" y="323.1884" font-size="16" text-anchor="middle" font-weight="650">13.20</text>
+<rect class="e6" x="248" y="374.0540" width="30" height="9.9460" rx="2"><title>0 g · Joint · e6: 2.49 mm</title></rect>
+<text x="263" y="366.0540" font-size="16" text-anchor="middle" font-weight="650">2.49</text>
+<text x="357" y="412" font-size="19" text-anchor="middle" font-weight="600">Pose</text>
+<text x="334" y="371" font-size="17" class="muted" text-anchor="middle">—</text>
+<rect class="e6" x="365" y="372.7416" width="30" height="11.2584" rx="2"><title>0 g · Pose · e6: 2.81 mm</title></rect>
+<text x="380" y="364.7416" font-size="16" text-anchor="middle" font-weight="650">2.81</text>
+<text x="478" y="154" font-size="22" font-weight="650">500 g added payload</text>
+<path d="M478 384h350" class="zero"/>
+<text x="468" y="390" font-size="17" class="muted" text-anchor="end">0</text>
+<path d="M478 344h350" class="grid"/>
+<text x="468" y="350" font-size="17" class="muted" text-anchor="end">10</text>
+<path d="M478 304h350" class="grid"/>
+<text x="468" y="310" font-size="17" class="muted" text-anchor="end">20</text>
+<path d="M478 264h350" class="grid"/>
+<text x="468" y="270" font-size="17" class="muted" text-anchor="end">30</text>
+<path d="M478 224h350" class="grid"/>
+<text x="468" y="230" font-size="17" class="muted" text-anchor="end">40</text>
+<path d="M478 184h350" class="grid"/>
+<text x="468" y="190" font-size="17" class="muted" text-anchor="end">50</text>
+<text x="536" y="412" font-size="19" text-anchor="middle" font-weight="600">Hold</text>
+<rect class="pd" x="498" y="246.5004" width="30" height="137.4996" rx="2"><title>500 g · Hold · pd_gravcomp: 34.37 mm</title></rect>
+<text x="513" y="238.5004" font-size="16" text-anchor="middle" font-weight="650">34.37</text>
+<rect class="e6" x="544" y="372.3904" width="30" height="11.6096" rx="2"><title>500 g · Hold · e6: 2.90 mm</title></rect>
+<text x="559" y="364.3904" font-size="16" text-anchor="middle" font-weight="650">2.90</text>
+<text x="653" y="412" font-size="19" text-anchor="middle" font-weight="600">Joint</text>
+<rect class="pd" x="615" y="223.1701" width="30" height="160.8299" rx="2"><title>500 g · Joint · pd_gravcomp: 40.21 mm</title></rect>
+<text x="630" y="215.1701" font-size="16" text-anchor="middle" font-weight="650">40.21</text>
+<rect class="e6" x="661" y="369.6375" width="30" height="14.3625" rx="2"><title>500 g · Joint · e6: 3.59 mm</title></rect>
+<text x="676" y="361.6375" font-size="16" text-anchor="middle" font-weight="650">3.59</text>
+<text x="770" y="412" font-size="19" text-anchor="middle" font-weight="600">Pose</text>
+<text x="747" y="371" font-size="17" class="muted" text-anchor="middle">—</text>
+<rect class="e6" x="778" y="370.3832" width="30" height="13.6168" rx="2"><title>500 g · Pose · e6: 3.40 mm</title></rect>
+<text x="793" y="362.3832" font-size="16" text-anchor="middle" font-weight="650">3.40</text>
+<path d="M30 436H830" class="grid"/>
+<text x="30" y="463" font-size="17" class="muted">— Not run: the PD baseline does not track moving Cartesian goals.</text>
+</g>
+</svg>
