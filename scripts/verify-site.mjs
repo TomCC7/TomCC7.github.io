@@ -130,8 +130,10 @@ try {
       await context.close();
     }
   }
-  // Check the actual third-party frame; do not spoof its network or timing.
-  const page = await browser.newPage({viewport:layouts.desktop});
+  // Use a fresh browser for the real cross-origin WebGL frame, separate from the matrix.
+  await browser.close();
+  browser = await chromium.launch(options);
+  const page = await browser.newPage({viewport:{width:1440,height:900}});
   const externalIssues = new Set();
   page.on('response', r => {if (!r.url().startsWith(base) && r.status()>=400) externalIssues.add(`${r.status()} ${r.url()}`)});
   page.on('requestfailed', r => {if (!r.url().startsWith(base)) externalIssues.add(`${r.failure()?.errorText} ${r.url()}`)});
@@ -140,7 +142,10 @@ try {
     await page.goto(base + article, {waitUntil:'domcontentloaded'});
     await page.locator('img[src$="sandbox-openyam-workstation.png"]').scrollIntoViewIfNeeded();
     const iframe = page.locator('#live-sandbox-frame');
-    await iframe.scrollIntoViewIfNeeded();
+    await iframe.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+    await page.waitForFunction(()=>{const r=document.querySelector('#live-sandbox-frame').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight;});
+    const box = await iframe.boundingBox();
+    await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
     const inner = await (await iframe.elementHandle()).contentFrame();
     await inner.waitForFunction(()=>window.demo?.ready && demo.state?.tick > 10 && demo.renderFrames > 2,null,{timeout:30000});
     assert.equal(await inner.locator('#target-backend').inputValue(),'sim');
