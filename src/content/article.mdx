@@ -41,7 +41,7 @@ Run the OpenYAM policy in your browser. The embedded workstation starts in MuJoC
 </div>
 <iframe class="sandbox-frame" id="live-sandbox-frame" src="https://playercc7-superreach.static.hf.space/index.html" width="900" height="740" title="SuperReach live OpenYAM robotics sandbox on Hugging Face" loading="lazy" allowFullScreen></iframe>
 
-The [Hugging Face Space](https://huggingface.co/spaces/playercc7/superreach) runs the policy and simulated physics locally in the browser, without an inference server.
+The [Hugging Face Space](https://huggingface.co/spaces/playercc7/superreach) runs the policy and simulated physics locally, without an inference server. The public workstation still defaults to `e6-submm@20k`; the N53 results below use a separate checkpoint. The standalone workstation exposes WebUSB and WebSerial adapter controls in supported browsers; the embed does not expose physical adapter access. The [SuperReach source repository](https://github.com/TomCC7/superreach) includes the [OpenYAM model preparation and URDF-to-MuJoCo checks](https://github.com/TomCC7/superreach/blob/5970ebd76aff56bdf5813016dc61baa4f1c0db99/data_gen/prepare_model.py), as well as the training code and browser runtime.
 
 <figure>
   <img src='/images/superreach/browser-dataflow.svg' width="760" height="488" loading="lazy" alt="The 318-value observation feeds a Float32 JavaScript actor, then six joint targets, MuJoCo WASM, and the Three.js viewport. State and command history feed the next tick." />
@@ -93,7 +93,7 @@ Let `S(e; a, b) = 1 − (√(e² + a²) − a) / b`. The errors `ep`, `er`, and 
 
 For `approach` and `away`, `d` is the target-minus-current position vector in TCP or joint space. `w` is the corresponding velocity relative to the reference during tracking, and the measured velocity otherwise. The desired relative velocity is `w* = [d / max(‖d‖, 10⁻⁸)] × c × tanh(3‖d‖ / c)`, with `c = 0.35 m/s` for Cartesian modes and `0.75 rad/s` for joint mode. This slows the desired approach as the error shrinks. The `away` term penalizes motion in the opposite direction.
 
-The original Stage 2 recipe (still used for OpenYAM) adds `position_fine = weight × exp(−(ep / 0.002 m)²)`, with weights of `1.5` for `EEF_6D` and `2.0` for `XYZ_ONLY`. `JOINT_6D` had no TCP fine-position signal; its `0.01 rad` Charbonnier floor softened the reward gradient near the target, and its `0.75 rad/s` approach cap slowed large moves.
+The original Stage 2 recipe (used by the public OpenYAM demo) adds `position_fine = weight × exp(−(ep / 0.002 m)²)`, with weights of `1.5` for `EEF_6D` and `2.0` for `XYZ_ONLY`. `JOINT_6D` had no TCP fine-position signal; its `0.01 rad` Charbonnier floor softened the reward gradient near the target, and its `0.75 rad/s` approach cap slowed large moves.
 
 Metal Arm's `stage2_joint_submm` continuation makes four changes, all in `JOINT_6D`:
 
@@ -184,10 +184,62 @@ The nominal controller rate was **50 Hz**; accepted-command telemetry measured *
   <figcaption><strong>Figure 6.</strong> Mean TCP position error on physical OpenYAM, estimated by encoder forward kinematics. Both panels use the same scale. PD Pose was not run. <a href="/images/superreach/openyam-real-hardware.svg">Open the chart at full size</a>.</figcaption>
 </figure>
 
+## N53: Training for delayed feedback
+
+The earlier OpenYAM checkpoint could hold a loaded pose accurately and still chatter during motion. N53 asks whether the same six-output actor can correct small errors without amplifying delayed feedback. We trained it from scratch for 20,000 updates, keeping the fixed-gain servos and issuing the actor's joint targets directly.
+
+- **Cover the delay band.** At 50 Hz, a one-frame-old observation adds 20 ms before the actor even issues a command. During training, we varied command delay from 0 to 20 ms in 2 ms physics steps and independently used either the current observation or one frame earlier. The combined nominal range spans 0–40 ms on that grid. CAN/USB timing can move the loop around within a delay band; training for one fixed delay would expose the actor to only one phase lag. Command and observation delay still enter the loop at different points. N58 put the full 0–40 ms on the command side with no observation delay: it averaged 1.14 mm at 20 ms and had no local instability through 40 ms on the tested grid. That is a useful comparison, not equivalent behavior.
+- **Tune sensitivity and slew separately.** `command_slew = −0.10` penalizes changes between issued targets. `kq_smooth = 0.010` instead penalizes how much the actor's output changes when we perturb only the newest joint-position input. At `0.020` (N50), mean tail error at 20 ms was 1.019 mm. Turning the position penalty off (N54) improved that to 0.672 mm but raised the median command-noise response from N53's 2.68 to 5.70 mrad under the same 2.5 mrad encoder-noise probe. Its first local instability also moved from 36 to 34 ms. N53 kept N50's 36 ms crossing and had the lowest 20 ms jitter power in the four-weight sweep. At 30 ms its jitter power was higher than N50's, so the 20 ms improvement does not hold across the band.
+- **Teach the actor to brake.** `--disable-away` removes the separate away penalty in all modes and the approach term in `JOINT_6D`; the smooth Cartesian approach term stays at weight `0.8`, and the fine-position terms remain unchanged. The Cartesian approach target tapers as error shrinks, without a hard distance gate. We shape the response during training rather than adding a command clamp or output interpolator that would change the deployed feedback loop. The actuator limits remain in place.
+
+In native MuJoCo, mean TCP error over the final 8 s of 12 s runs was **0.756 / 0.758 / 0.760 / 0.781 / 1.259 mm** at fixed delays of 0 / 10 / 20 / 30 / 40 ms (27 cases per delay). At 20 ms, joint-position power in the 3–8 Hz band was **3.14 × 10⁻¹³ rad²**. The local linearization first found an unstable point at **36 ms** on a 2 ms grid across 18 operating points. These are simulation measurements. N56 and N57, trained with the same recipe and different seeds on different machines, averaged **1.10–1.28 mm across the 0, 10, and 20 ms tests**. Neither showed a local crossing through 40 ms. N53 was the more accurate checkpoint in this comparison; the two repeats did not reproduce its sub-millimeter tail error.
+
+## N53 on real OpenYAM: Zero-shot payload sweep
+
+We ran the same N53 policy on physical OpenYAM over **50 Hz CAN**, once each at **0, 500, and 1,000 g** of added payload, without retraining or supplying the payload mass to the actor. All three recordings used **0.25× reference playback**. The static score covers 75 samples at each of seven held waypoints; the dynamic score covers 300 samples each of Periodic Reach, Sweep, and Orbit. As in the earlier hardware test, TCP position comes from joint-encoder forward kinematics. This is a separate suite from the November 29 comparison and has no matched PD baseline.
+
+| Added payload | Static mean (mm) | Static P95 (mm) | Static mean ΔZ (mm) | Dynamic mean (mm) | Dynamic P95 (mm) |
+|---:|---:|---:|---:|---:|---:|
+| 0 g | 2.37 | 4.02 | −0.67 | 3.92 | 6.01 |
+| 500 g | 3.16 | 4.41 | −1.77 | 4.42 | 6.39 |
+| 1,000 g | 4.65 | 5.88 | −3.08 | 5.34 | 7.77 |
+
+At 1,000 g, the tool sat 3.08 mm below the reference on average during holds, and mean tracking error rose to 5.34 mm. Under no added load, the six non-Home waypoint means were 1.27–3.13 mm; Home was 4.01 mm. Static motion was small, with unloaded joint-velocity RMS of 0.0092 rad/s. Cross-correlation peaked at approximately 0 ms on the nominal 20 ms sample grid for these slow tracks; that estimate does not resolve sub-tick lag or measure CAN latency.
+
+<figure>
+  <img src="/images/superreach/n53-payload-accuracy-overview.png" width="3960" height="1350" loading="lazy" alt="Static and dynamic TCP error increase from zero to 1,000 grams; mean static Z offset becomes more negative." />
+  <figcaption><strong>Figure 7.</strong> N53 hardware payload sweep: static and dynamic error and vertical droop. <a href="/images/superreach/n53-payload-accuracy-overview.png">Open the chart at full size</a>.</figcaption>
+</figure>
+
+<figure>
+  <img src="/images/superreach/n53-dynamic-tracking-traces.png" width="3960" height="3060" loading="lazy" alt="Recorded and reference TCP traces for Periodic Reach, Sweep, and Orbit at each of the three payloads." />
+  <figcaption><strong>Figure 8.</strong> Periodic tracking at 0.25× reference playback. <a href="/images/superreach/n53-dynamic-tracking-traces.png">Open the chart at full size</a>.</figcaption>
+</figure>
+
+<figure>
+  <img src="/images/superreach/n53-static-waypoints-and-droop.png" width="3960" height="1440" loading="lazy" alt="Per-waypoint static TCP error and signed vertical offset at Home and six reach, sweep, and orbit waypoints." />
+  <figcaption><strong>Figure 9.</strong> Static waypoint errors and signed vertical droop. <a href="/images/superreach/n53-static-waypoints-and-droop.png">Open the chart at full size</a>.</figcaption>
+</figure>
+
+## N59–N61: Training without an offline trajectory bank
+
+Could sampled goals replace the offline trajectory bank? Removing the bank would let training start from the robot model and sampled joint poses, without preparing a separate reference library. All three runs reused the N53 training setup with a generated goal source and trained from scratch. We evaluated them on the same frozen native MuJoCo fixtures as N53, matching all 129 cases across the six suites. The table separates the 20 ms delay probe's tail error from the average of the six full-episode suite means.
+
+| Checkpoint | Training goal source | 20 ms tail (mm) | Six-suite mean (mm) | First local instability |
+|---|---|---:|---:|---:|
+| N53 | Offline trajectory bank | 0.760 | 13.04 | 36 ms |
+| N59 | `random_step_hold_binned`: 80% distance-binned STEP, 20% HOLD | 2.647 | 25.11 | 40 ms |
+| N60 | `random_step_hold_uniform`: 80% uniform STEP, 20% HOLD | 3.780 | 26.88 | 38 ms |
+| N61 | `random_spline_mix`: 40% binned STEP, 20% HOLD, 40% generated joint-space splines | 2.011 | 18.05 | 22 ms |
+
+Binning jump distances gave N59 lower error than uniform draws in all five suites with `TRACK` cases. N60 had lower 20 ms jitter and less overshoot on the clean Cartesian steps (13.01 mm versus 18.13 mm). Replacing half the steps with splines in N61 improved all five `TRACK` comparisons against both step-only policies, but lifted 20 ms jitter power to **3.89 × 10⁻⁸ rad²** and produced a locally unstable point by 22 ms. None of the three met the joint screen: below 1 mm at all of 0, 10, and 20 ms, below 10⁻¹⁰ rad² at 20 ms, and no local instability at 30 ms.
+
+Reaching sampled endpoints did not teach the same tracking behavior as following moving references. Generated joint-space splines recovered some of the tracking, but the tested mix did not recover N53's accuracy or delay margin. These were single-seed runs across different training machines, and N61 changed both the reference path and the fraction of step episodes. The result favors keeping the bank's continuous task-space references for this recipe; it leaves open whether a different on-the-fly generator could replace them.
+
 ## Limitations and next steps
 
 `STEP` cases score the full motion after a sudden target jump. A few large transit errors pull up suite means more than medians. Excluding `STEP`, the clean Metal Arm means are 0.424 mm in `EEF_6D` and 0.673 mm in `JOINT_6D`. The `JOINT_6D` long-hold-memory mean fell from 38.949 mm in the previous Stage 2 to 18.956 mm.
 
 On OpenYAM, **500 g dynamic `EEF_6D` tracking produced 4–5 Hz closed-loop chatter**, especially in joints 3 and 4. On the 0.15 m/s circle, the same peak appeared in both the issued targets and encoder motion. Swapping adjacent inputs in ONNX replay traced the dominant command variation to the 16-frame feedback history: history-only changes produced 25.7/25.9 mrad RMS in the 3–7 Hz band for J3/J4, versus 1.4/0.6 mrad for goal-only changes. Replaying a continuous reference with the same recorded histories left the oscillation in place. The loaded Pose run had no accepted-command interval over 25 ms, and consumed goals matched the smooth trajectory generator's sampled reference. The evidence points to the feedback loop rather than inference lag or reference discontinuities; it does not isolate which part of the policy–plant loop sets the frequency.
 
-Next steps are to reduce the loaded pose chatter and repeat the hardware tests with external ground-truth TCP tracking to measure error that joint encoders and the kinematic model cannot see.
+The N53 recordings establish repeatable scoring conditions across loads at quarter speed, with one run per load. Next we need to rerun the earlier loaded Pose suite with N53 at matched speeds to compare chatter directly, and use an external tracker to measure TCP error that joint encoders and the kinematic model cannot see.

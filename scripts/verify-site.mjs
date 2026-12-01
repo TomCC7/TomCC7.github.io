@@ -95,8 +95,29 @@ try {
         if (route === article) {
           const figureBackgrounds = await page.locator('main figure img[src$=".svg"]').evaluateAll(images => images.map(img => getComputedStyle(img).backgroundColor));
           assert.deepEqual(figureBackgrounds,Array(3).fill('rgb(255, 255, 255)'));
-          assert.equal(await page.locator('main table').count(),5);
-          assert.equal(await page.locator('main figure').count(),6);
+          assert.equal(await page.locator('main table').count(),7);
+          assert.equal(await page.locator('main figure').count(),9);
+          const payloadFigures = await page.locator('main figure img[src*="/n53-"]').evaluateAll(images =>
+            images.map(img => ({src:img.getAttribute('src'), width:img.naturalWidth, height:img.naturalHeight})));
+          assert.deepEqual(payloadFigures, [
+            {src:'/images/superreach/n53-payload-accuracy-overview.png',width:3960,height:1350},
+            {src:'/images/superreach/n53-dynamic-tracking-traces.png',width:3960,height:3060},
+            {src:'/images/superreach/n53-static-waypoints-and-droop.png',width:3960,height:1440},
+          ]);
+          const n53Headings = await page.locator('main h2').filter({hasText:/^N(53|59)/}).evaluateAll(headings =>
+            headings.map(heading => ({text:heading.textContent, hash:'#'+heading.id})));
+          assert.deepEqual(n53Headings.map(h=>h.text), [
+            'N53: Training for delayed feedback',
+            'N53 on real OpenYAM: Zero-shot payload sweep',
+            'N59–N61: Training without an offline trajectory bank',
+          ]);
+          for (const {hash} of n53Headings) await page.locator(`#toc a[href="${hash}"]`).waitFor({state:'attached'});
+          report.matrix.at(-1).n53 = {payloadFigures, headings:n53Headings};
+          for (const [index, section] of ['training','hardware','ablation'].entries()) {
+            await page.locator(`main [id=${JSON.stringify(n53Headings[index].hash.slice(1))}]`).scrollIntoViewIfNeeded();
+            await page.screenshot({path:join(evidence,`n53-${section}-${device}-${theme}.png`),animations:'disabled'});
+          }
+          assert.deepEqual(errors,[],route);
           const screenshot = page.locator('main img[src$="sandbox-openyam-workstation.png"]');
           assert.deepEqual(await screenshot.evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight];}),[1440,900]);
           const text = await page.locator('main').innerText();
