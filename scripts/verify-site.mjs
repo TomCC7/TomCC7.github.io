@@ -95,34 +95,23 @@ try {
         if (route === article) {
           const figureBackgrounds = await page.locator('main figure img[src$=".svg"]').evaluateAll(images => images.map(img => getComputedStyle(img).backgroundColor));
           assert.deepEqual(figureBackgrounds,Array(3).fill('rgb(255, 255, 255)'));
-          assert.equal(await page.locator('main table').count(),7);
+          assert.equal(await page.locator('main table').count(),6);
           assert.equal(await page.locator('main figure').count(),9);
-          const payloadFigures = await page.locator('main figure img[src*="/n53-"]').evaluateAll(images =>
-            images.map(img => ({src:img.getAttribute('src'), width:img.naturalWidth, height:img.naturalHeight})));
-          assert.deepEqual(payloadFigures, [
-            {src:'/images/superreach/n53-payload-accuracy-overview.png',width:3960,height:1350},
-            {src:'/images/superreach/n53-dynamic-tracking-traces.png',width:3960,height:3060},
-            {src:'/images/superreach/n53-static-waypoints-and-droop.png',width:3960,height:1440},
-          ]);
-          const n53Headings = await page.locator('main h2').filter({hasText:/^N(53|59)/}).evaluateAll(headings =>
-            headings.map(heading => ({text:heading.textContent, hash:'#'+heading.id})));
-          assert.deepEqual(n53Headings.map(h=>h.text), [
-            'N53: Training for delayed feedback',
-            'N53 on real OpenYAM: Zero-shot payload sweep',
-            'N59–N61: Training without an offline trajectory bank',
-          ]);
-          for (const {hash} of n53Headings) await page.locator(`#toc a[href="${hash}"]`).waitFor({state:'attached'});
-          report.matrix.at(-1).n53 = {payloadFigures, headings:n53Headings};
+          const charts = await page.locator('main research-chart').evaluateAll(elements => elements.map(el => el.dataset.chart));
+          assert.deepEqual(charts, ['payload-sweep','payload-tracking','design-ablations']);
+          const sectionIds = ['#training-and-the-urdf-to-simulation-pipeline','#physical-openyam-hardware','#what-actually-matters'];
+          for (const hash of sectionIds) await page.locator(`#toc a[href="${hash}"]`).waitFor({state:'attached'});
+          report.matrix.at(-1).superreach = {charts, sectionIds};
           for (const [index, section] of ['training','hardware','ablation'].entries()) {
-            await page.locator(`main [id=${JSON.stringify(n53Headings[index].hash.slice(1))}]`).scrollIntoViewIfNeeded();
-            await page.screenshot({path:join(evidence,`n53-${section}-${device}-${theme}.png`),animations:'disabled'});
+            await page.locator(`main ${sectionIds[index]}`).scrollIntoViewIfNeeded();
+            await page.screenshot({path:join(evidence,`superreach-${section}-${device}-${theme}.png`),animations:'disabled'});
           }
           assert.deepEqual(errors,[],route);
           const screenshot = page.locator('main img[src$="sandbox-openyam-workstation.png"]');
           assert.deepEqual(await screenshot.evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight];}),[1440,900]);
           const text = await page.locator('main').innerText();
-          assert.match(text,/0\.095 mm/); assert.match(text,/0\.0% minimum peak torque margin/); assert.match(text,/Real-Hardware Evaluation/);
-          await page.locator('#toc a[href="#results"]').waitFor({state:'attached'});
+          assert.match(text,/0\.095 mm/); assert.match(text,/0\.0% minimum peak torque margin/); assert.match(text,/Paired comparison against gravity-compensated PD/);
+          await page.locator('#toc a[href="#simulation-results"]').waitFor({state:'attached'});
           if (device==='mobile') {
             await page.locator('#live-sandbox').evaluate(el=>el.scrollIntoView());
             await page.locator('[data-toc-open]').click();
@@ -132,8 +121,8 @@ try {
             assert.equal(state.tocPosition,'sticky');
             await page.waitForFunction(()=>document.querySelector('#toc .toc-sec.is-active > a')?.getAttribute('href')==='#controller-design');
           }
-          await page.locator('#toc a[href="#results"]').click();
-          await page.waitForFunction(()=>location.hash==='#results' && document.querySelector('#results').getBoundingClientRect().top < innerHeight && document.querySelector('#toc .toc-sec.is-active > a')?.getAttribute('href')==='#results');
+          await page.locator('#toc a[href="#simulation-results"]').click();
+          await page.waitForFunction(()=>location.hash==='#simulation-results' && document.querySelector('#simulation-results').getBoundingClientRect().top < innerHeight && document.querySelector('#toc .toc-sec.is-active > a')?.getAttribute('href')==='#simulation-results');
           report.interactions[`${device}-${theme}-toc`] = {hash:new URL(page.url()).hash, active:await page.locator('#toc li.is-active > a').getAttribute('href'), citation:await page.locator('footer .citation.long').textContent()};
           if (device==='desktop'&&theme==='dark') await page.screenshot({path:join(evidence,'superreach-results-dark.png'),animations:'disabled'});
         }

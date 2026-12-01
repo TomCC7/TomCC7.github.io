@@ -1,0 +1,6 @@
+---
+import ResearchChart from './ResearchChart.astro';
+---
+<ResearchChart id="design-ablations" number={9} kicker="Native CPU MuJoCo · OpenYAM" title="Accuracy, noise, and delay trade-offs" views={['Delay coverage', 'Smoothness regularization', 'Trajectory bank vs. random goals']}>
+  The fixed-delay sweep measures the final 8 s of each 12 s trajectory. Local instabilities come from a separate linearization test on a 2 ms grid; they are not physical failures. The six-suite metric is the equal-weight mean of the native suites.
+</ResearchChart>

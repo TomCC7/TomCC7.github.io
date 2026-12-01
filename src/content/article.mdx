@@ -18,6 +18,10 @@ links:
     url: "https://github.com/TomCC7/superreach"
 ---
 
+import PayloadSweepChart from '../components/superreach/PayloadSweepChart.astro';
+import PayloadTrackingChart from '../components/superreach/PayloadTrackingChart.astro';
+import DesignAblationsChart from '../components/superreach/DesignAblationsChart.astro';
+
 <p class="lede">SuperReach uses the last 320 ms of joint motion and commands to infer how a six-axis robot arm is responding and issue corrected joint targets at 50 Hz. On a simulated MakerMods Metal Arm holding a 3.0 kg payload, it cut settled tool-center-point (TCP) error in <code>EEF_6D</code> from <strong>27.79 mm with raw PD to 0.095 mm</strong> under the same actuator limits. On a physical OpenYAM arm carrying up to 1,000 g with zero payload input, the same architecture held static waypoints within <strong>2.37 to 4.65 mm</strong> and tracked periodic paths with near-zero phase lag.</p>
 
 <div class="superreach-previews">
@@ -175,20 +179,9 @@ We ran the deployed OpenYAM policy over **50 Hz CAN** once each at **0, 500, and
 
 Static vertical droop increased monotonically with load from **-0.67 mm** unloaded to **-3.08 mm** at 1,000 g, accounting for most of the rise in static error as payload grew. Unloaded, the six non-Home waypoint means ranged from **1.27 to 3.13 mm**, while Home averaged **4.01 mm**. Static hold motion remained small across loads, with joint-velocity RMS of **0.0092 rad/s** unloaded (0.0098 rad/s at 500 g and 0.0100 rad/s at 1,000 g). On the dynamic tracks, cross-correlation between reference and measured TCP motion peaked at approximately **0 ms** on the nominal 20 ms sample grid, showing no multi-tick tracking lag at quarter-speed playback (the 20 ms grid does not resolve sub-tick lag or CAN transport latency).
 
-<figure>
-  <img src="/images/superreach/n53-payload-accuracy-overview.png" width="3960" height="1350" loading="lazy" alt="Static and dynamic TCP error increase from zero to 1,000 grams; mean static Z offset becomes more negative." />
-  <figcaption><strong>Figure 6.</strong> Deployed OpenYAM hardware payload sweep: static and dynamic TCP error and signed vertical droop from 0 to 1,000 g. <a href="/images/superreach/n53-payload-accuracy-overview.png">Open the chart at full size</a>.</figcaption>
-</figure>
+<PayloadSweepChart />
 
-<figure>
-  <img src="/images/superreach/n53-dynamic-tracking-traces.png" width="3960" height="3060" loading="lazy" alt="Recorded and reference TCP traces for Periodic Reach, Sweep, and Orbit at each of the three payloads." />
-  <figcaption><strong>Figure 7.</strong> Periodic Reach, Sweep, and Orbit tracking traces at 0.25× reference playback across 0, 500, and 1,000 g. <a href="/images/superreach/n53-dynamic-tracking-traces.png">Open the chart at full size</a>.</figcaption>
-</figure>
-
-<figure>
-  <img src="/images/superreach/n53-static-waypoints-and-droop.png" width="3960" height="1440" loading="lazy" alt="Per-waypoint static TCP error and signed vertical offset at Home and six reach, sweep, and orbit waypoints." />
-  <figcaption><strong>Figure 8.</strong> Per-waypoint static TCP error and signed vertical droop across the seven held waypoints. <a href="/images/superreach/n53-static-waypoints-and-droop.png">Open the chart at full size</a>.</figcaption>
-</figure>
+<PayloadTrackingChart />
 
 ### Paired comparison against gravity-compensated PD
 
@@ -217,7 +210,7 @@ At 500 g, SuperReach reduced mean TCP error from **34.37 to 2.90 mm** in Hold an
 
 <figure className="openyam-hardware-chart">
   <img src="/images/superreach/openyam-real-hardware.svg" width="860" height="486" loading="lazy" alt="Mean TCP error by task and payload; SuperReach is lower in all four paired comparisons. No PD results for moving Pose." />
-  <figcaption><strong>Figure 9.</strong> Mean TCP position error on physical OpenYAM against gravity-compensated PD, estimated by encoder forward kinematics. Both panels use the same scale. PD Pose was not run. <a href="/images/superreach/openyam-real-hardware.svg">Open the chart at full size</a>.</figcaption>
+  <figcaption><strong>Figure 8.</strong> Mean TCP position error on physical OpenYAM against gravity-compensated PD, estimated by encoder forward kinematics. Both panels use the same scale. PD Pose was not run. <a href="/images/superreach/openyam-real-hardware.svg">Open the chart at full size</a>.</figcaption>
 </figure>
 
 That earlier Stage 2 checkpoint also revealed the failure mode that motivated the current OpenYAM recipe: during **500 g dynamic `EEF_6D` tracking**, joints 3 and 4 developed **4 to 5 Hz closed-loop chatter** on the 0.15 m/s circle. Swapping adjacent inputs in offline ONNX replay isolated the oscillation to the 16-frame feedback history: history-only changes produced **25.7 / 25.9 mrad RMS** in the 3 to 7 Hz band for joints 3 and 4, compared with **1.4 / 0.6 mrad** for goal-only changes. Replaying a continuous reference with the same recorded histories left the oscillation intact, and no accepted-command interval exceeded 25 ms, pointing to feedback-loop amplification under delay rather than inference lag or reference jumps.
@@ -225,6 +218,8 @@ That earlier Stage 2 checkpoint also revealed the failure mode that motivated th
 ## What actually matters
 
 To test which pieces of the OpenYAM training recipe drive accuracy, smoothness, and delay margin, we ran controlled ablations from scratch for 20,000 updates and evaluated every checkpoint on the same frozen native MuJoCo CPU fixtures.
+
+<DesignAblationsChart />
 
 ### 1. Covering the 0 to 40 ms delay band
 
@@ -234,24 +229,15 @@ The deployed policy covers 0 to 40 ms by randomizing command delay over 0 to 20 
 
 Sweeping `kq_smooth` from `0.0` to `0.020` maps a direct tradeoff between tracking accuracy, encoder-noise amplification, and delay margin. We measured command-noise response as the median RMS command change across stable operating points under a 2.5 mrad encoder-noise probe at 20 ms delay.
 
-| Policy variant | `kq_smooth` | 20 ms tail (mm) | 40 ms tail (mm) | 20 ms jitter (rad²) | 20 ms noise response (mrad) | First local instability |
-|---|---:|---:|---:|---:|---:|---:|
-| Unregularized ablation | `0.000` | 0.672 | 2.808 | 5.54 × 10⁻¹³ | 5.70 | 34 ms |
-| Deployed OpenYAM policy | `0.010` | 0.760 | 1.259 | 3.14 × 10⁻¹³ | 2.68 | 36 ms |
-| Stronger smoothing | `0.020` | 1.019 | 1.333 | 1.57 × 10⁻¹² | 2.04 | 36 ms |
+See the [smoothness comparison in Figure 9](#design-ablations) for the fixed-delay errors, command-noise response, and first local instability of each setting.
 
 Turning `kq_smooth` off lowered 20 ms tail error to 0.672 mm, but more than doubled command-noise amplification from 2.68 to 5.70 mrad, raised 40 ms tail error to 2.808 mm, and pulled the first local instability forward to 34 ms. Raising `kq_smooth` to `0.020` kept the 36 ms crossing and cut noise response further to 2.04 mrad, at the cost of pushing 20 ms tail error above 1 mm (1.019 mm). Setting `kq_smooth = 0.010` achieved the lowest 20 ms jitter power in the sweep while staying well below 1 mm through 30 ms. At 30 ms delay, `0.020` still had lower jitter power (`8.98 × 10⁻¹¹ rad²` vs `1.70 × 10⁻⁹ rad²`), so the 20 ms advantage does not hold uniformly across all delays.
 
 ### 3. Offline trajectory bank versus trajectory-free random goals
 
-Removing the offline trajectory bank would let training start directly from a URDF and sampled poses. We tested three trajectory-free goal sources using the same 20,000-update OpenYAM setup and evaluated them on the identical 129-case frozen native MuJoCo fixtures:
+Removing the offline trajectory bank would let training start directly from a URDF and sampled poses. We tested three trajectory-free goal sources using the same 20,000-update OpenYAM setup and evaluated them on the identical 129-case frozen native MuJoCo fixtures.
 
-| Training goal source | 20 ms tail (mm) | Six-suite mean (mm) | 20 ms jitter (rad²) | First local instability |
-|---|---:|---:|---:|---:|
-| Offline trajectory bank (deployed) | 0.760 | 13.04 | 3.14 × 10⁻¹³ | 36 ms |
-| Distance-binned STEP/HOLD (80% binned STEP, 20% HOLD) | 2.647 | 25.11 | 9.00 × 10⁻¹³ | 40 ms |
-| Uniform STEP/HOLD (80% uniform STEP, 20% HOLD) | 3.780 | 26.88 | 8.65 × 10⁻¹⁵ | 38 ms |
-| Startup random splines (40% binned STEP, 20% HOLD, 40% joint splines) | 2.011 | 18.05 | 3.89 × 10⁻⁸ | 22 ms |
+The binned and uniform variants both use 80% STEP and 20% HOLD. The startup spline variant uses 40% binned STEP, 20% HOLD, and 40% joint splines. See [Figure 9](#design-ablations) for their tail and six-suite errors.
 
 Distance-binned steps outperformed uniform random steps on all five suites containing continuous `TRACK` cases, while uniform steps produced lower 20 ms jitter and less overshoot on clean Cartesian steps (13.01 mm versus 18.13 mm). Replacing half the steps with startup-generated joint-space splines improved all five `TRACK` comparisons over both step-only policies, but lifted 20 ms jitter power by five orders of magnitude to **3.89 × 10⁻⁸ rad²** and dropped the first local instability to **22 ms**. None of the three trajectory-free runs passed the joint screen (below 1 mm at 0, 10, and 20 ms, below 10⁻¹⁰ rad² jitter at 20 ms, and no local instability at 30 ms).
 

@@ -1,0 +1,11 @@
+---
+import ResearchChart from './ResearchChart.astro';
+---
+<ResearchChart id="payload-tracking" number={7} kicker="Physical OpenYAM · Recorded telemetry" title="Tracking and hold stability" views={['0 g', '500 g', '1,000 g']}>
+  <div class="chart-fields" slot="controls">
+    <label>Trajectory <select data-task><option>Periodic Reach</option><option>Sweep</option><option>Orbit</option></select></label>
+    <label>TCP axis <select data-axis><option>X</option><option>Y</option><option>Z</option></select></label>
+  </div>
+  <label class="chart-scrub" slot="inspector">Inspect recorded sample <input type="range" data-scrub min="0" max="100" value="0" /></label>
+  50 Hz CAN, 0.25× reference playback. Plots show every third scored sample plus the final sample (101 of 300 per trajectory). Measured TCP positions are estimated from encoders. Lag is cross-correlation on the nominal 20 ms grid, not CAN transport latency. Hold RMS uses all 525 static samples per load.
+</ResearchChart>

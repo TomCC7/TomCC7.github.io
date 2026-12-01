@@ -1,0 +1,33 @@
+---
+interface Props {
+  id: string;
+  number: number;
+  kicker: string;
+  title: string;
+  views: string[];
+}
+const { id, number, kicker, title, views } = Astro.props;
+---
+<figure class="research-chart" id={id}>
+  <research-chart data-chart={id} aria-labelledby={`${id}-title`}>
+    <div class="chart-header">
+      <span class="chart-kicker">{kicker}</span>
+      <strong class="chart-title" id={`${id}-title`}>{title}</strong>
+    </div>
+    <div class="chart-ui" hidden>
+      <div class="chart-views" role="group" aria-label={id === 'payload-tracking' ? 'Added payload' : 'Chart view'}>
+        {views.map((view, i) => <button type="button" data-view={i} aria-pressed={i === 0 ? 'true' : 'false'}>{view}</button>)}
+      </div>
+      <slot name="controls" />
+      <div class="chart-legend" data-legend></div>
+      <div class="chart-plots" data-plots></div>
+      <slot name="inspector" />
+      <div class="chart-readout" data-readout aria-live="polite" aria-atomic="true"></div>
+    </div>
+    <noscript>Interactive plots require JavaScript. See the surrounding article for results.</noscript>
+  </research-chart>
+  <figcaption><strong>Figure {number}.</strong> <slot /></figcaption>
+</figure>
+<script>
+  import '../../scripts/superreach-charts.js';
+</script>

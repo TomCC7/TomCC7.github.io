@@ -1,0 +1,81 @@
+[data-site-research] .research-chart {
+  --chart-blue: #245ca5;
+  --chart-amber: #9b500a;
+  --chart-teal: #137569;
+  --chart-purple: #7947a1;
+  --chart-red: #b43e50;
+}
+
+[data-site-research][data-theme="dark"] .research-chart {
+  --chart-blue: #84bbff;
+  --chart-amber: #ffb873;
+  --chart-teal: #65d6c1;
+  --chart-purple: #dab1ff;
+  --chart-red: #ff8da1;
+}
+
+.research-chart research-chart {
+  display: block;
+  padding: clamp(12px, 2vw, 22px);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--surface-bg);
+  color: var(--text-color);
+}
+
+.research-chart .chart-header { margin-bottom: var(--spacing-2); }
+.research-chart .chart-kicker { display: block; color: var(--muted-color); font-size: .77rem; letter-spacing: .06em; text-transform: uppercase; }
+.research-chart .chart-title { display: block; font-size: clamp(1.18rem, 2.1vw, 1.5rem); line-height: 1.2; }
+.research-chart .chart-views, .research-chart .chart-fields, .research-chart .chart-legend { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-block: var(--spacing-2); }
+.research-chart .chart-views button, .research-chart select {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--button-radius);
+  background: var(--page-bg);
+  color: var(--text-color);
+  font: inherit;
+  font-size: .9rem;
+  cursor: pointer;
+}
+.research-chart .chart-views button[aria-pressed="true"] {
+  border-color: var(--chart-blue);
+  background: color-mix(in srgb, var(--chart-blue) 10%, var(--page-bg));
+  color: var(--chart-blue);
+  font-weight: 600;
+}
+.research-chart :is(button, select, input):focus-visible { outline: 2px solid var(--chart-blue); outline-offset: 2px; }
+.research-chart .chart-fields label, .research-chart .chart-scrub { font-size: .88rem; color: var(--muted-color); }
+.research-chart .chart-fields select { margin-inline-start: 4px; }
+.research-chart .chart-scrub { display: block; margin-block: 8px; }
+.research-chart .chart-scrub input { display: block; width: 100%; height: 28px; margin: 0; accent-color: var(--chart-blue); }
+.research-chart .chart-legend { gap: 4px 14px; font-size: .86rem; }
+.research-chart .chart-legend-item { display: inline-flex; align-items: center; gap: 5px; }
+.research-chart .chart-legend-item i { width: 15px; flex: 0 0 auto; border-top: 3px solid var(--swatch); }
+.research-chart .chart-legend-item i.is-dashed { border-top-style: dashed; }
+.research-chart .chart-panel { padding-top: 7px; border-top: 1px solid var(--border-color); }
+.research-chart .chart-panel + .chart-panel { margin-top: 5px; }
+.research-chart .chart-panel-title { font-size: .93rem; font-weight: 600; margin-bottom: 4px; }
+.research-chart .chart-panel svg { display: block; width: 100%; height: auto; font-family: var(--default-font-family); }
+.research-chart .chart-panel svg text { fill: var(--tick-color); font: 12px var(--default-font-family); }
+.research-chart .chart-panel svg .chart-unit { fill: var(--muted-color); }
+.research-chart .chart-axis .domain, .research-chart .chart-zero, .research-chart .chart-cursor line { stroke: var(--axis-color); }
+.research-chart .chart-grid { stroke: var(--grid-color); }
+.research-chart .chart-line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.research-chart .chart-hit, .research-chart .chart-trace-hit { fill: transparent; }
+.research-chart .chart-row, .research-chart .chart-trace-hit { cursor: crosshair; }
+.research-chart .chart-row.is-inspected .chart-hit { fill: color-mix(in srgb, var(--chart-blue) 10%, transparent); }
+.research-chart .chart-row:focus-visible { outline: none; }
+.research-chart .chart-row:focus-visible .chart-hit { stroke: var(--chart-blue); stroke-width: 2; stroke-dasharray: 4 2; }
+.research-chart .chart-cursor line { stroke-dasharray: 3 3; }
+.research-chart .chart-note { color: var(--muted-color); font-size: .85rem; }
+.research-chart .chart-readout {
+  margin-top: 7px;
+  min-height: 5rem;
+  padding: 8px 10px;
+  border-inline-start: 2px solid var(--chart-blue);
+  background: var(--page-bg);
+  font-size: .88rem;
+  font-variant-numeric: tabular-nums;
+}
+.research-chart .chart-readout > * { display: block; }
