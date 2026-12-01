@@ -36,12 +36,13 @@ links:
 Run the OpenYAM policy in your browser. The embedded workstation starts in MuJoCo simulation and does not connect to hardware. The Metal Arm results below are from simulation benchmarks.
 
 <div class="actions sandbox-actions">
-  <a class="button button-primary" href="https://playercc7-superreach.static.hf.space/index.html" target="_blank" rel="noopener">Open Full Screen (OpenYAM) ↗</a>
+  <a class="button button-primary" href="https://playercc7-superreach.static.hf.space/index.html" target="_blank" rel="noopener">Open Full Screen (OpenYAM N53) ↗</a>
+  <a class="button" href="https://playercc7-superreach.static.hf.space/real.html" target="_blank" rel="noopener">Real-Arm WebUSB Test ↗</a>
   <a class="button" href="https://github.com/TomCC7/superreach" target="_blank" rel="noopener">GitHub Source ↗</a>
 </div>
 <iframe class="sandbox-frame" id="live-sandbox-frame" src="https://playercc7-superreach.static.hf.space/index.html" width="900" height="740" title="SuperReach live OpenYAM robotics sandbox on Hugging Face" loading="lazy" allowFullScreen></iframe>
 
-The [Hugging Face Space](https://huggingface.co/spaces/playercc7/superreach) runs the policy and simulated physics locally, without an inference server. The public workstation still defaults to `e6-submm@20k`; the N53 results below use a separate checkpoint. The standalone workstation exposes WebUSB and WebSerial adapter controls in supported browsers; the embed does not expose physical adapter access. The [SuperReach source repository](https://github.com/TomCC7/superreach) includes the [OpenYAM model preparation and URDF-to-MuJoCo checks](https://github.com/TomCC7/superreach/blob/5970ebd76aff56bdf5813016dc61baa4f1c0db99/data_gen/prepare_model.py), as well as the training code and browser runtime.
+The [Hugging Face Space](https://huggingface.co/spaces/playercc7/superreach) runs the **N53** OpenYAM policy and simulated physics locally, without an inference server. If you have a physical OpenYAM arm, open the standalone [Real-Arm WebUSB Workbench](https://playercc7-superreach.static.hf.space/real.html) (N53/N54 selection, 0.25×–3.0× speed, Full Static + Dynamic Accuracy Test, and `.mcap` export); the embedded iframe stays simulation-only. The [SuperReach source repository](https://github.com/TomCC7/superreach) includes the end-to-end [URDF-to-simulation pipeline](https://github.com/TomCC7/superreach/blob/147234059da22dceae971fa1429be2f0c0d0e050/docs/urdf-pipeline.md) (URDF scene preparation, collision-screened data generation, training, and closed-loop MuJoCo evaluation), as well as the OpenYAM training code and browser runtime.
 
 <figure>
   <img src='/images/superreach/browser-dataflow.svg' width="760" height="488" loading="lazy" alt="The 318-value observation feeds a Float32 JavaScript actor, then six joint targets, MuJoCo WASM, and the Three.js viewport. State and command history feed the next tick." />
@@ -93,7 +94,7 @@ Let `S(e; a, b) = 1 − (√(e² + a²) − a) / b`. The errors `ep`, `er`, and 
 
 For `approach` and `away`, `d` is the target-minus-current position vector in TCP or joint space. `w` is the corresponding velocity relative to the reference during tracking, and the measured velocity otherwise. The desired relative velocity is `w* = [d / max(‖d‖, 10⁻⁸)] × c × tanh(3‖d‖ / c)`, with `c = 0.35 m/s` for Cartesian modes and `0.75 rad/s` for joint mode. This slows the desired approach as the error shrinks. The `away` term penalizes motion in the opposite direction.
 
-The original Stage 2 recipe (used by the public OpenYAM demo) adds `position_fine = weight × exp(−(ep / 0.002 m)²)`, with weights of `1.5` for `EEF_6D` and `2.0` for `XYZ_ONLY`. `JOINT_6D` had no TCP fine-position signal; its `0.01 rad` Charbonnier floor softened the reward gradient near the target, and its `0.75 rad/s` approach cap slowed large moves.
+The original Stage 2 recipe (used by the earlier November 29 OpenYAM demo before the N53 upgrade) adds `position_fine = weight × exp(−(ep / 0.002 m)²)`, with weights of `1.5` for `EEF_6D` and `2.0` for `XYZ_ONLY`. `JOINT_6D` had no TCP fine-position signal; its `0.01 rad` Charbonnier floor softened the reward gradient near the target, and its `0.75 rad/s` approach cap slowed large moves.
 
 Metal Arm's `stage2_joint_submm` continuation makes four changes, all in `JOINT_6D`:
 
