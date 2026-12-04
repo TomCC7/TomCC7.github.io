@@ -1,6 +1,6 @@
 ---
 title: "SuperReach: Precise Robot Arm Control through Online SysID"
-description: "A training method for building robust, accurate six-axis robot-arm controllers under unknown payloads, physical dynamics mismatch, and variable loop latency—validated in simulation on OpenYAM and MakerMods Metal Arm with an interactive browser sandbox."
+description: "A general training method for accurate robot-arm control under unknown payloads, imperfect dynamics models, and variable delays, evaluated in simulation on OpenYAM and MakerMods Metal Arm."
 authors:
   - name: "Che Chen"
     url: "/"
@@ -14,21 +14,19 @@ tags: [robotics, robot control, online system identification]
 links:
   - label: "Live Sandbox"
     url: "#live-sandbox"
-  - label: "Full Workbench"
-    url: "https://playercc7-superreach.static.hf.space/index.html"
-  - label: "GitHub"
-    url: "https://github.com/TomCC7/superreach"
 ---
 
-<p class="lede">SuperReach is a training method for building accurate, robust six-axis robot-arm controllers that adapt online to unknown payloads, physical dynamics mismatch, and variable loop latency without extra sensors or per-unit calibration. A 50 Hz end-to-end actor infers system dynamics from a 16-frame (320 ms) causal joint-command history and is trained by backpropagating through a 32-step differentiable world model under physical domain randomization and 0–40 ms loop-delay randomization. Validated on OpenYAM and MakerMods Metal Arm in matched MuJoCo evaluations, the physical-DR policy cuts centered-payload tool-center-point (TCP) P95 error from <strong>421.83 to 18.93 mm</strong> on OpenYAM at 2.0 kg and from <strong>107.53 to 28.10 mm</strong> on MakerMods Metal Arm at 3.0 kg compared with a same-robot nominal-only learned baseline.</p>
+import SuperReachArchitecture from '../components/SuperReachArchitecture.astro';
+
+<p class="lede">SuperReach is a general training method for robot-arm controllers that need to stay accurate as payloads, dynamics, and delays change. It learns to infer dynamics from recent joint motion and commands, using randomized physics and a differentiable world model during training. In matched MuJoCo tests on two publicly available arms, nominal final-second tool-center-point (TCP) error averaged <strong>0.44–0.49 mm on OpenYAM</strong> and <strong>0.71–0.74 mm on MakerMods Metal Arm</strong> across fixed delays of 0–40 ms. With centered simulated loads, the final-second means were <strong>0.71 mm at 2.0 kg</strong> and <strong>1.30 mm at 3.0 kg</strong>, respectively. When those loads were added mid-rollout, the controllers recovered in 571 of 576 OpenYAM trials and 567 of 576 Metal Arm trials.</p>
 
 <section id="live-sandbox" aria-label="Interactive browser sandbox">
   <iframe class="sandbox-frame" id="live-sandbox-frame" src="https://playercc7-superreach.static.hf.space/index.html?embed=1" width="900" height="660" title="SuperReach interactive OpenYAM robotics sandbox" loading="lazy" allowFullScreen></iframe>
-  <div class="actions sandbox-actions">
-    <a class="button button-primary" href="https://playercc7-superreach.static.hf.space/index.html" target="_blank" rel="noopener">Full Workbench ↗</a>
-    <a class="button" href="https://github.com/TomCC7/superreach" target="_blank" rel="noopener">GitHub Source ↗</a>
+  <div class="sandbox-actions">
+    <a class="button button-primary" href="https://playercc7-superreach.static.hf.space/index.html" target="_blank" rel="noopener">Full Workbench <span aria-hidden="true">↗</span></a>
+    <a class="button" href="https://github.com/TomCC7/superreach" target="_blank" rel="noopener">GitHub Source <span aria-hidden="true">↗</span></a>
   </div>
-  <p class="sandbox-note">Runs locally in your browser via MuJoCo WASM with no hardware connection or inference server. Drag the 3D target to test the controller directly, or open the <a href="https://playercc7-superreach.static.hf.space/index.html" target="_blank" rel="noopener">Full Workbench</a> for trajectory presets and diagnostics.</p>
+  <p class="sandbox-note">Drag the target to try OpenYAM in MuJoCo, running entirely in your browser. Open the full workbench for trajectory presets and diagnostics. The sandbox is a simulation, not a hardware test.</p>
 </section>
 
 ## Problem: model mismatch and unit-to-unit variation
@@ -41,18 +39,15 @@ Model-based controllers can absorb static errors through careful manual calibrat
 
 ### Model architecture
 
-SuperReach replaces a separate IK solver and hand-tuned feedforward compensation with a single 50 Hz end-to-end actor that outputs six absolute joint targets (`q_des`) directly to fixed-gain PD servos. Stability, braking, and smoothness are shaped during training rather than patched at deployment with post-hoc command clamps or output interpolators; hardware actuator limits remain enforced.
+SuperReach replaces a separate IK solver and hand-tuned feedforward compensation with a single 50 Hz end-to-end actor that outputs one absolute target per joint (`q_des`) directly to fixed-gain PD servos. Stability, braking, and smoothness are shaped during training rather than patched at deployment with post-hoc command clamps or output interpolators; hardware actuator limits remain enforced.
 
-<figure>
-  <img src='/images/superreach/architecture.png' width="1604" height="981" loading="lazy" alt="SuperReach actor architecture: a 16-frame causal history encoder for online system identification and Cartesian and joint goal encoders feed a shared decoder; the domain-randomization regression head and world model are training-only." />
-  <figcaption><strong>Figure 1.</strong> The SuperReach actor architecture. At deployment the actor outputs six joint targets from proprioceptive history and the requested goal; the 71-dim physical-DR regression head and differentiable world model are discarded.</figcaption>
-</figure>
+<SuperReachArchitecture />
 
-**Online SysID from 16 frames of history.** A single joint reading tells the controller where the arm is; a short sequence of measured states paired with past commands reveals how the arm actually responded. At each 50 Hz tick, the actor reads a causal 16-frame buffer covering 320 ms. Each frame contains six measured joint angles, six measured joint velocities, six previously issued `q_des` commands, and one validity bit separating live readings from startup padding. Running training statistics normalize the 18 numeric channels, and a two-layer MLP (128 and 64 units) encodes the 304 history inputs (16 × 19) into a 16-dimensional latent vector recomputed every tick.
+**Online SysID from 16 frames of history.** A single joint reading tells the controller where the arm is; a short sequence of measured states paired with past commands reveals how the arm actually responded. At each 50 Hz tick, the actor reads a causal 16-frame buffer covering 320 ms. Each frame contains the measured angles and velocities, the previously issued `q_des` commands, and a validity bit to distinguish live readings from startup padding. For the two evaluated six-joint arms this is 18 numeric channels plus the bit. After normalizing the numeric channels, an MLP with hidden widths 128 and 64 maps the 304 history values (16 × 19) to a 10-dimensional latent recomputed every tick.
 
-During training, an auxiliary 64-unit head regresses 71 normalized physical domain-randomization parameters—covering payload mass and inertia, link and actuator dynamics, and loop latency—from that latent under an MSE loss weighted at `0.01`, following online proprioceptive adaptation in [UP-OSI](https://arxiv.org/abs/1702.02453), [RMA](https://arxiv.org/abs/2107.04034), and [TAM](https://arxiv.org/abs/2606.06218). At deployment, the regression head is discarded: the actor adapts purely from its history buffer with fixed weights and zero extra sensors.
+During training, a **supervised auxiliary regression head** (10 → 64 → 71) predicts 71 normalized physical domain-randomization parameters from the latent. The targets are privileged simulator values, and the loss is `0.01 × MSE` between predicted and true parameters. This is not an autoencoder: it predicts simulator parameters rather than reconstructing the history. The head is discarded at deployment; the actor uses only the causal history and goal, with fixed weights. This follows the use of proprioceptive history for online adaptation in [UP-OSI](https://arxiv.org/abs/1702.02453), [RMA](https://arxiv.org/abs/2107.04034), and [TAM](https://arxiv.org/abs/2606.06218).
 
-**Unified three-mode interface.** Upstream planners, teleoperation rigs, or vision-language-action policies can command whichever representation they already produce: full 6D tool pose (`EEF_6D`), 3D tool position with free orientation (`XYZ_ONLY`), or six joint angles (`JOINT_6D`). All three modes share one 318-value input (304 history values, 7 Cartesian pose values, 6 joint targets, and 1 mode flag). For Cartesian modes, forward kinematics computes position and rotation errors; for `JOINT_6D`, current joint angles are subtracted from the target. The active goal encoder produces a 32-dimensional embedding that feeds, alongside the 16-dimensional SysID latent and the 18 normalized latest-frame channels, into a shared two-layer decoder (256 units per layer) outputting six absolute `q_des` targets directly—without the reference accumulation used by [PolicyIK](https://arxiv.org/abs/2611.05372).
+**Unified three-mode interface.** A planner can request a full tool pose (`EEF_6D`), a tool position with free orientation (`XYZ_ONLY`), or joint angles (`JOINT_6D`). For Cartesian goals, the actor uses forward kinematics to compute position error and, in pose mode only, orientation error. For joint goals it uses joint-angle error. The selected goal encoder contributes 32 features, which join the 10-dimensional history latent and the latest normalized joint channels in a shared decoder (two 256-unit hidden layers). The decoder issues an absolute `q_des` for each joint. On the two evaluated arms, the inputs total 318 values: 304 history values, seven pose values, six joint targets, and one mode flag.
 
 ### Training method
 
@@ -73,7 +68,7 @@ Four ingredients govern robustness and precision:
       <li><strong>Control rate:</strong> 50 Hz (`dt = 0.02 s`) with 10 physics substeps of 2 ms per tick.</li>
       <li><strong>Auxiliary SysID supervision:</strong> 64-unit regression head predicting 71 normalized physical-DR parameters under MSE loss weighted at `0.01` (training-only).</li>
       <li><strong>Reward terms:</strong> linear-log task-space and joint-space tracking (`k = 2`, `s = 3 mm`), smooth velocity-tapered approach braking, joint speed and acceleration damping, `command_slew` penalty, position-feedback smoothness regularization, and wrist-posture comfort in `XYZ_ONLY`.</li>
-      <li><strong>Deployment export:</strong> frozen actor exported to ONNX with identical 318-value input and 6-joint radian output (max absolute parity error `1.31 × 10⁻⁶ rad` against native PyTorch on mixed-mode batches and singletons).</li>
+      <li><strong>Deployment export:</strong> frozen actor exported to ONNX with the same inputs (318 values for the evaluated arms) and one radian output per joint (max absolute parity error `1.31 × 10⁻⁶ rad` against native PyTorch on mixed-mode batches and singletons).</li>
     </ul>
   </div>
 </details>
@@ -84,42 +79,42 @@ Policies train on collision-screened task-space reference trajectories spanning 
 
 ### Open-source URDF pipeline
 
-The public [SuperReach repository](https://github.com/TomCC7/superreach) packages the end-to-end [URDF-to-simulation pipeline](https://github.com/TomCC7/superreach/blob/147234059da22dceae971fa1429be2f0c0d0e050/docs/urdf-pipeline.md)—preparing the URDF and MuJoCo scene with actuator and collision geometry, generating a collision-screened trajectory bank, running training, and exporting the frozen ONNX/browser actor—so practitioners can apply this training method to their own six-axis arms with minimal custom glue.
+The public [SuperReach repository](https://github.com/TomCC7/superreach) packages the end-to-end [URDF-to-simulation pipeline](https://github.com/TomCC7/superreach/blob/147234059da22dceae971fa1429be2f0c0d0e050/docs/urdf-pipeline.md)—preparing the URDF and MuJoCo scene with actuator and collision geometry, generating a collision-screened trajectory bank, running training, and exporting the frozen ONNX/browser actor—so practitioners can apply this training method to other arms with suitable models, actuator settings, and trajectory data.
 
 ## Simulation results
 
-We validate the method on two publicly available six-axis arms—**OpenYAM** and **MakerMods Metal Arm**—in matched native MuJoCo evaluations at 50 Hz. Each condition evaluates 192 held-out references across all three modes (576 rollouts per condition, 300 post-step samples per rollout; 5,760 rollouts per OpenYAM checkpoint and 6,912 per Metal Arm checkpoint, with `0` native rollout failures). Each physical-DR policy is compared against a **same-robot nominal-only learned baseline** trained under the same framework without physical domain randomization (this baseline is a nominal-only learned policy, not a manually calibrated classical PD + gravity-compensation controller).
+We validate the method on two publicly available arms—**OpenYAM** and **MakerMods Metal Arm**—in matched native MuJoCo evaluations at 50 Hz. Each condition evaluates 192 held-out references across all three modes (576 rollouts per condition, 300 post-step samples per rollout; 5,760 rollouts per OpenYAM checkpoint and 6,912 per Metal Arm checkpoint, with `0` native rollout failures). Each physical-DR policy is compared against a **same-robot nominal-only learned baseline** trained under the same framework without physical domain randomization (this baseline is a nominal-only learned policy, not a manually calibrated classical PD + gravity-compensation controller).
 
 ### Nominal fixed-delay tracking
 
-Nominal tests evaluate unloaded tracking at fixed 0, 20, and 40 ms action delays with zero observation delay. Overall and final-second TCP means pool all 576 cases at each delay; the HOLD mean scores stationary-reference cases only.
+Nominal tests evaluate unloaded tracking at fixed 0, 20, and 40 ms action delays with zero observation delay. Overall and final-second TCP means pool all 576 cases at each delay; the HOLD mean scores stationary-reference cases only. The table reports delay in ms and mean TCP errors in mm.
 
-| Robot | Action delay | Overall TCP mean | HOLD TCP mean | Final-second TCP mean |
-|---|---:|---:|---:|---:|
-| OpenYAM | 0 ms | 5.62 mm | 0.75 mm | 0.45 mm |
-| OpenYAM | 20 ms | 6.52 mm | 0.83 mm | 0.44 mm |
-| OpenYAM | 40 ms | 7.97 mm | 1.36 mm | 0.49 mm |
-| Metal Arm | 0 ms | 4.12 mm | 1.06 mm | 0.74 mm |
-| Metal Arm | 20 ms | 5.65 mm | 1.15 mm | 0.71 mm |
-| Metal Arm | 40 ms | 7.38 mm | 1.26 mm | 0.72 mm |
+| Robot | Delay | Overall | HOLD | Final 1 s |
+|:---|---:|---:|---:|---:|
+| OpenYAM | 0 | 5.62 | 0.75 | 0.45 |
+| OpenYAM | 20 | 6.52 | 0.83 | 0.44 |
+| OpenYAM | 40 | 7.97 | 1.36 | 0.49 |
+| Metal Arm | 0 | 4.12 | 1.06 | 0.74 |
+| Metal Arm | 20 | 5.65 | 1.15 | 0.71 |
+| Metal Arm | 40 | 7.38 | 1.26 | 0.72 |
 
 ### Payload adaptation and load-jump recovery
 
 Payload tests attach centered or offset-perturbed rigid masses at the TCP (2.0 kg on OpenYAM, 3.0 kg on Metal Arm). Pooled P95 is computed across all scored ticks rather than averaged over per-rollout percentiles. In the load-jump test, the payload switches from 0 kg to full test mass mid-rollout; recovery requires 10 consecutive ticks at or below 10 mm TCP error. These loads are simulation stress points rather than physical hardware ratings.
 
-| Robot and simulated load | Centered TCP P95 (Baseline → Physical-DR) | Perturbed TCP P95 (Baseline → Physical-DR) | Centered final-1 s mean | Load-jump 10-tick recovery |
-|---|---:|---:|---:|---:|
-| OpenYAM, 2.0 kg | 421.83 → 18.93 mm | 415.85 → 18.49 mm | 0.71 mm | 571 / 576 |
-| Metal Arm, 3.0 kg | 107.53 → 28.10 mm | 94.50 → 22.65 mm | 1.30 mm | 567 / 576 |
+The two P95 rows show baseline → physical-DR error. The final-second and recovery rows report the physical-DR policy only.
 
-Under the nominal-only learned baseline, centered rated-load P95 error exceeds 100 mm on Metal Arm and 400 mm on OpenYAM, and load-jump recovery succeeds on only `3 / 576` (OpenYAM) and `53 / 576` (Metal Arm) rollouts. Adding physical domain randomization and online SysID brings OpenYAM centered 2.0 kg final-second error down to **0.71 mm**, cuts rated-load P95 error by more than 20× on OpenYAM and nearly 4× on Metal Arm, and recovers on **571 / 576** and **567 / 576** mid-rollout load jumps. On Metal Arm, nominal penetrating contacts also dropped from **3 to 0** sampled ticks.
+| Metric | OpenYAM (2.0 kg) | Metal Arm (3.0 kg) |
+|:---|---:|---:|
+| Centered P95 (mm) | 421.83 → 18.93 | 107.53 → 28.10 |
+| Perturbed P95 (mm) | 415.85 → 18.49 | 94.50 → 22.65 |
+| Centered final 1 s mean (mm) | 0.71 | 1.30 |
+| Load-jump recoveries | 571 / 576 | 567 / 576 |
+
+Under the nominal-only learned baseline, centered full-load P95 error exceeds 100 mm on Metal Arm and 400 mm on OpenYAM, and load-jump recovery succeeds on only `3 / 576` (OpenYAM) and `53 / 576` (Metal Arm) rollouts. Adding physical domain randomization and online SysID brings OpenYAM centered 2.0 kg final-second error down to **0.71 mm**, cuts full-load P95 error by more than 20× on OpenYAM and nearly 4× on Metal Arm, and recovers on **571 / 576** and **567 / 576** mid-rollout load jumps.
 
 ### Trade-offs and limitations
 
-- **High-delay stationary holds exceed 1 mm.** At 40 ms delay, OpenYAM HOLD mean rises to **1.36 mm** (versus 0.99 mm for the nominal-only baseline). On Metal Arm, HOLD mean stays slightly above 1 mm across 0–40 ms (**1.06–1.26 mm**), and 0 ms TRACK mean edges from 1.43 to 1.58 mm.
-- **OpenYAM `XYZ_ONLY` grazing contacts.** Across nominal 0–40 ms rollouts on OpenYAM, sampled penetrating contacts increased from 28 to 262 ticks, concentrated almost entirely in `XYZ_ONLY` mode (**260 / 262 ticks**, up to **2.48 mm** sampled depth). On Metal Arm, zero sampled nominal penetration (`3 → 0`) is a post-step diagnostic rather than a continuous collision guarantee.
-- **Single-seed simulation scope.** Results above come from single-seed simulation checkpoints per arm and do not yet establish multi-seed variance or physical transfer.
-
-### Hardware evaluation status
-
-Physical OpenYAM hardware evaluation of this physical-DR policy is scheduled next to validate real-world payload adaptation, loop-latency margins, and true TCP accuracy beyond joint-encoder forward kinematics.
+- **Precision for demanding tasks.** The results do not establish the accuracy needed for ultra-precise industrial work. On a low-cost physical OpenYAM, an earlier SuperReach policy reduced mean encoder-estimated TCP error in the Hold task from **34.37 to 2.90 mm** with 500 g added, compared with fixed-gain PD and nominal gravity compensation. That comparison included transitions and does not establish an advantage over a carefully calibrated classical controller in general. In simulation, the current policy’s stationary HOLD error still exceeds 1 mm at 40 ms on OpenYAM and at all tested delays on Metal Arm.
+- **Incomplete sim-to-real physics.** Broad domain randomization does not reproduce every real-world nonlinearity. Static friction (stiction) and mechanical backlash can affect small corrections and direction changes, so simulated accuracy should not be treated as a hardware specification. The early bench results show practical gains in the tested tasks, but do not quantify how much of the remaining error is due to either effect.
+- **Limited hardware coverage.** The earlier OpenYAM tests used one recording per controller, load, and supported task, at 0 and 500 g, and estimated TCP from joint encoders rather than external ground truth. The simulation results above use a single training seed per arm. Broader physical OpenYAM testing of the current policy, including measured TCP accuracy and payload and latency sweeps, is next.

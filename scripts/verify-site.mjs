@@ -130,29 +130,58 @@ try {
           await page.locator('.sandbox-actions a[href="https://playercc7-superreach.static.hf.space/index.html"]').waitFor({ state: 'attached' });
           await page.locator('.sandbox-actions a[href="https://github.com/TomCC7/superreach"]').waitFor({ state: 'attached' });
 
-          // Verify deleted legacy images are absent and architecture.png is present
-          const imgSrcs = state.images.map(i => i.src);
-          assert.ok(!imgSrcs.some(s => s?.includes('sandbox-openyam-workstation.png')), 'sandbox-openyam-workstation.png should be deleted');
-          assert.ok(!imgSrcs.some(s => s?.includes('sandbox-metal.png')), 'sandbox-metal.png should be deleted');
-          assert.ok(!imgSrcs.some(s => s?.includes('browser-dataflow.svg')), 'browser-dataflow.svg should be deleted');
-          assert.ok(imgSrcs.some(s => s?.includes('architecture.png')), 'architecture.png should be present');
           assert.equal(await page.locator('main figure').count(), 1);
-          assert.equal(await page.locator('main table').count(), 2);
+          assert.equal(await page.locator('main figure img').count(), 0);
+          const diagram = page.locator('.sr-arch-figure');
+          const svg = diagram.locator('svg');
+          const visibleDiagram = device === 'desktop' ? svg : diagram.locator('.sr-arch-mobile');
+          const box = await visibleDiagram.boundingBox();
+          assert.ok(box && box.width > 0 && box.height > 0 && box.x >= 0 && box.x + box.width <= viewport.width);
+          if (device === 'desktop') {
+            const overlaps = await svg.evaluate(el => [...el.querySelectorAll('.sr-node')].flatMap(node => {
+              const rect = node.querySelector('rect').getBBox();
+              const labels = [...node.querySelectorAll('text')].map(text => ({ label: text.textContent, box: text.getBBox() }));
+              return labels.filter(({ box: b }, i) => b.x < rect.x || b.x + b.width > rect.x + rect.width || b.y < rect.y || b.y + b.height > rect.y + rect.height || labels.some(({ box: c }, j) => j !== i && b.x < c.x + c.width && c.x < b.x + b.width && b.y < c.y + c.height && c.y < b.y + b.height)).map(x => x.label);
+            }));
+            assert.deepEqual(overlaps, [], 'Overlapping or out-of-bounds SVG labels');
+          }
+          await diagram.screenshot({ path: join(evidence, `superreach-diagram-${device}-${theme}.png`), animations: 'disabled' });
+          const tables = await page.locator('main table').evaluateAll(elements => elements.map(table => {
+            const wrapper = table.parentElement;
+            const clippedCells = [...table.querySelectorAll('th, td')].filter(cell => {
+              const range = document.createRange();
+              range.selectNodeContents(cell);
+              const cellBounds = cell.getBoundingClientRect();
+              return [...range.getClientRects()].some(r => r.left < cellBounds.left - .5 || r.right > cellBounds.right + .5);
+            }).map(cell => cell.textContent);
+            wrapper.scrollLeft = 1e5;
+            return { tableWidth: table.scrollWidth, wrapperWidth: wrapper.clientWidth, wrapperScrollWidth: wrapper.scrollWidth, scrollLeft: wrapper.scrollLeft, clippedCells };
+          }));
+          assert.equal(tables.length, 2);
+          for (const table of tables) {
+            assert.ok(table.tableWidth <= table.wrapperWidth, JSON.stringify(table));
+            assert.equal(table.wrapperScrollWidth, table.wrapperWidth);
+            assert.equal(table.scrollLeft, 0);
+            assert.deepEqual(table.clippedCells, []);
+          }
+          report.matrix.at(-1).tables = tables;
 
           const sectionIds = ['#problem-model-mismatch-and-unit-to-unit-variation', '#method', '#simulation-results'];
           for (const hash of sectionIds) await page.locator(`#toc a[href="${hash}"]`).waitFor({ state: 'attached' });
           report.matrix.at(-1).superreach = { sectionIds, iframeSrc: await iframe.getAttribute('src') };
 
           const lede = page.locator('main .lede');
-          assert.match(await lede.innerText(), /421\.83 to 18\.93 mm.*107\.53 to 28\.10 mm/);
+          assert.match(await lede.innerText(), /0\.44–0\.49 mm on OpenYAM.*0\.71–0\.74 mm on MakerMods Metal Arm.*0\.71 mm at 2\.0 kg.*1\.30 mm at 3\.0 kg/);
 
           const text = await page.locator('main').innerText();
           assert.doesNotMatch(text, INTERNAL_WORDING_RE, 'Internal lab wording found in article');
-          assert.match(text, /OpenYAM\s+40 ms\s+7\.97 mm\s+1\.36 mm\s+0\.49 mm/);
-          assert.match(text, /Metal Arm\s+40 ms\s+7\.38 mm\s+1\.26 mm\s+0\.72 mm/);
+          assert.doesNotMatch(text, /PolicyIK|six-axis|grazing contacts/i);
+          assert.match(text, /OpenYAM\s+40\s+7\.97\s+1\.36\s+0\.49/);
+          assert.match(text, /Metal Arm\s+40\s+7\.38\s+1\.26\s+0\.72/);
+          assert.match(text, /421\.83 → 18\.93\s+107\.53 → 28\.10/);
           assert.match(text, /571 \/ 576.*567 \/ 576/s);
-          assert.match(text, /260 \/ 262/);
-          assert.match(text, /2\.48 mm/);
+          assert.match(text, /not an autoencoder/);
+          assert.match(text, /stiction.*backlash/);
 
           // Verify collapsible details opens cleanly
           const details = page.locator('main details.sr-details');
@@ -210,9 +239,16 @@ try {
     const iframe = page.locator('#live-sandbox-frame');
     const iframeSrc = await iframe.getAttribute('src');
     assert.equal(iframeSrc, 'https://playercc7-superreach.static.hf.space/index.html?embed=1');
+    await iframe.waitFor({ state: 'visible' });
     await iframe.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await page.waitForFunction(() => {
+      const box = document.querySelector('#live-sandbox-frame').getBoundingClientRect();
+      return box.top >= -1 && box.bottom <= innerHeight + 1;
+    }, null, { timeout: 5000 });
+    const bounds = await iframe.boundingBox();
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
     const inner = await (await iframe.elementHandle()).contentFrame();
-    await inner.waitForFunction(() => window.demo?.ready && demo.state?.tick > 10 && demo.renderFrames > 2, null, { timeout: 25000 });
+    await inner.waitForFunction(() => window.demo?.ready && demo.state?.tick > 10 && demo.renderFrames > 2, null, { timeout: 35000 });
     const sample = await inner.evaluate(() => ({ tick: demo.state.tick, checkpoint: demo.state.checkpoint, errors: [...(window.browserErrors || []), ...(demo.errors || [])] }));
     report.sandbox = { status: 'ready', url: inner.url(), iframeSrc, sample, externalIssues: [...externalIssues] };
     await iframe.screenshot({ path: join(evidence, 'superreach-sandbox-live.png'), timeout: 15000 });

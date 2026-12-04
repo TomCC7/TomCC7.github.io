@@ -1,0 +1,159 @@
+---
+// Native theme-aware architecture diagram for SuperReach (matches actor.py).
+---
+<figure class="sr-arch-figure" aria-labelledby="sr-arch-caption">
+  <div class="sr-arch-card">
+    <div class="sr-arch-legend" aria-label="Diagram key">
+      <span class="sr-arch-key sr-arch-key--deploy"><i aria-hidden="true"></i> Deployment path (50 Hz fixed-weight ONNX)</span>
+      <span class="sr-arch-key sr-arch-key--train"><i aria-hidden="true"></i> Training only (discarded at deployment)</span>
+    </div>
+
+    <svg class="sr-arch-svg" viewBox="0 0 760 426" role="img" aria-label="SuperReach actor architecture diagram showing the 16-frame causal history encoder producing a 10-dimensional SysID latent, the latest normalized proprioception bypass, the unified 3-mode goal encoders producing a 32-dimensional embedding, the shared 256-256 decoder driving fixed-gain PD servos, and the training-only 10-64-71 auxiliary SysID regression head and 32-step differentiable world model.">
+      <defs>
+        <marker id="sr-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+          <path d="M 1 1.5 L 9 5 L 1 8.5 z" class="sr-marker-deploy" />
+        </marker>
+        <marker id="sr-arrow-train" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+          <path d="M 1 1.5 L 9 5 L 1 8.5 z" class="sr-marker-train" />
+        </marker>
+      </defs>
+
+      {/* Training-only outer container */}
+      <rect x="16" y="294" width="728" height="118" rx="10" class="sr-train-zone" />
+      <text x="32" y="314" class="sr-zone-label">TRAINING ONLY (DISCARDED AT DEPLOYMENT)</text>
+
+      {/* Dashed training branch from 10-dim SysID latent to Aux SysID head (drawn under solid deployment wires) */}
+      <path d="M 410 74 L 388 74 L 388 362 L 381 362" class="sr-wire-train" />
+      {/* The world model consumes the issued command, not the servo output. */}
+      <path d="M 656 210 H 752 V 318 H 656 V 325" class="sr-wire-train" />
+      <text x="666" y="313" class="sr-wire-label">q_des</text>
+
+      {/* Solid deployment wires with subtle halos where crossing dashed vertical wire at x=388 */}
+      <path d="M 180 61 L 217 61" class="sr-wire-deploy sr-arrow-deploy" />
+      <path d="M 368 61 L 405 61" class="sr-wire-deploy sr-arrow-deploy" />
+
+      <path d="M 180 146 L 544 146" class="sr-wire-halo" />
+      <path d="M 180 146 L 544 146" class="sr-wire-deploy" />
+
+      <path d="M 180 231 L 217 231" class="sr-wire-deploy sr-arrow-deploy" />
+      <path d="M 368 231 L 405 231" class="sr-wire-halo" />
+      <path d="M 368 231 L 405 231" class="sr-wire-deploy sr-arrow-deploy" />
+
+      {/* Merge bus into Shared Decoder */}
+      <path d="M 526 61 L 544 61 L 544 231 L 526 231" class="sr-wire-deploy" />
+      <path d="M 544 146 L 563 146" class="sr-wire-deploy sr-arrow-deploy" />
+      <circle cx="656" cy="210" r="2.5" class="sr-junction" />
+      <circle cx="544" cy="146" r="3.5" class="sr-junction" />
+
+      {/* Decoder to PD Servos */}
+      <path d="M 656 196 L 656 223" class="sr-wire-deploy sr-arrow-deploy" />
+
+      {/* Row 1: History -> History Encoder -> 10-dim SysID Latent */}
+      <g class="sr-node sr-node--input">
+        <rect x="16" y="24" width="164" height="74" rx="8" />
+        <text x="98" y="46" text-anchor="middle" class="sr-t-title">16-Frame History</text>
+        <text x="98" y="63" text-anchor="middle" class="sr-t-sub">320 ms @ 50 Hz</text>
+        <text x="98" y="80" text-anchor="middle" class="sr-t-mono">[q, q&#x0307;, q_des, valid]</text>
+      </g>
+
+      <g class="sr-node sr-node--module">
+        <rect x="222" y="24" width="146" height="74" rx="8" />
+        <text x="295" y="46" text-anchor="middle" class="sr-t-title">History Encoder</text>
+        <text x="295" y="63" text-anchor="middle" class="sr-t-mono">MLP (128, 64) &#x2192; 10</text>
+        <text x="295" y="80" text-anchor="middle" class="sr-t-sub">Causal online SysID</text>
+      </g>
+
+      <g class="sr-node sr-node--accent">
+        <rect x="410" y="35" width="116" height="52" rx="8" />
+        <text x="468" y="57" text-anchor="middle" class="sr-t-title">10-dim Latent</text>
+        <text x="468" y="74" text-anchor="middle" class="sr-t-mono">z_sysid</text>
+      </g>
+
+      {/* Row 2: Latest Proprioception */}
+      <g class="sr-node sr-node--input">
+        <rect x="16" y="118" width="164" height="56" rx="8" />
+        <text x="98" y="141" text-anchor="middle" class="sr-t-title">Latest Proprioception</text>
+        <text x="98" y="158" text-anchor="middle" class="sr-t-sub">Normalized 3N channels</text>
+      </g>
+
+      {/* Row 3: Unified 3-Mode Goal -> Goal Encoders -> 32-dim Goal */}
+      <g class="sr-node sr-node--input">
+        <rect x="16" y="194" width="164" height="74" rx="8" />
+        <text x="98" y="216" text-anchor="middle" class="sr-t-title">Unified 3-Mode Goal</text>
+        <text x="98" y="233" text-anchor="middle" class="sr-t-mono">EEF_6D &#x00b7; XYZ &#x00b7; JOINT</text>
+        <text x="98" y="250" text-anchor="middle" class="sr-t-sub">FK error &#x0394;p, &#x0394;r or &#x0394;q</text>
+      </g>
+
+      <g class="sr-node sr-node--module">
+        <rect x="222" y="194" width="146" height="74" rx="8" />
+        <text x="295" y="216" text-anchor="middle" class="sr-t-title">Goal Encoders</text>
+        <text x="295" y="233" text-anchor="middle" class="sr-t-mono">EEF / Joint (64) &#x2192; 32</text>
+        <text x="295" y="250" text-anchor="middle" class="sr-t-sub">LayerNorm + mode gate</text>
+      </g>
+
+      <g class="sr-node sr-node--accent">
+        <rect x="410" y="205" width="116" height="52" rx="8" />
+        <text x="468" y="227" text-anchor="middle" class="sr-t-title">32-dim Goal</text>
+        <text x="468" y="244" text-anchor="middle" class="sr-t-mono">z_goal</text>
+      </g>
+
+      {/* Right Column: Shared Decoder & Fixed-Gain PD Servos */}
+      <g class="sr-node sr-node--decoder">
+        <rect x="568" y="96" width="176" height="100" rx="8" />
+        <text x="656" y="120" text-anchor="middle" class="sr-t-title">Shared Decoder MLP</text>
+        <text x="656" y="138" text-anchor="middle" class="sr-t-mono">(256, 256) &#x2192; N</text>
+        <text x="656" y="156" text-anchor="middle" class="sr-t-mono">Input: 3N + 10 + 32</text>
+        <text x="656" y="177" text-anchor="middle" class="sr-t-sub">Outputs absolute q_des</text>
+      </g>
+
+      <g class="sr-node sr-node--output">
+        <rect x="568" y="228" width="176" height="46" rx="8" />
+        <text x="656" y="248" text-anchor="middle" class="sr-t-title">Fixed-Gain PD Servos</text>
+        <text x="656" y="264" text-anchor="middle" class="sr-t-sub">50 Hz joint actuators</text>
+      </g>
+
+      {/* Training-only boxes */}
+      <g class="sr-node sr-node--train">
+        <rect x="32" y="328" width="346" height="68" rx="8" />
+        <text x="205" y="349" text-anchor="middle" class="sr-t-title">Auxiliary SysID Regression Head</text>
+        <text x="205" y="366" text-anchor="middle" class="sr-t-mono">MLP 10 &#x2192; 64 &#x2192; 71 &#x00b7; 0.01 &#x00d7; MSE loss</text>
+        <text x="205" y="383" text-anchor="middle" class="sr-t-sub">Predicts 71 normalized physical-DR parameters</text>
+      </g>
+
+      <g class="sr-node sr-node--train">
+        <rect x="402" y="328" width="326" height="68" rx="8" />
+        <text x="565" y="349" text-anchor="middle" class="sr-t-title">Differentiable World Model</text>
+        <text x="565" y="366" text-anchor="middle" class="sr-t-mono">32-step imagined BPTT rollout</text>
+        <text x="565" y="383" text-anchor="middle" class="sr-t-sub">Backprops tracking and smoothness gradients</text>
+      </g>
+    </svg>
+
+    <div class="sr-arch-mobile" aria-label="SuperReach actor architecture summary for narrow screens">
+      <div class="sr-arch-m-step">
+        <strong>16-Frame History (320 ms)</strong>
+        <span><code>[q, q&#x0307;, q_des, valid]</code> &#x2192; History Encoder MLP <code>(128, 64) &#x2192; 10</code> &#x2192; <strong>10-dim SysID latent</strong></span>
+      </div>
+      <div class="sr-arch-m-step">
+        <strong>Latest Proprioception</strong>
+        <span>Normalized <code>3N</code> state bypasses directly to decoder</span>
+      </div>
+      <div class="sr-arch-m-step">
+        <strong>Unified 3-Mode Goal</strong>
+        <span><code>EEF_6D</code> &#x00b7; <code>XYZ_ONLY</code> &#x00b7; <code>JOINT_6D</code> &#x2192; Goal Encoders <code>(64) &#x2192; 32</code> + LayerNorm &#x2192; <strong>32-dim goal</strong></span>
+      </div>
+      <div class="sr-arch-m-arrow" aria-hidden="true">&#x2193; concat (3N + 10 + 32)</div>
+      <div class="sr-arch-m-step sr-arch-m-step--decoder">
+        <strong>Shared Decoder MLP (256, 256) &#x2192; N</strong>
+        <span>Outputs absolute <code>q_des</code> &#x2192; Fixed-Gain PD Servos (50 Hz)</span>
+      </div>
+      <div class="sr-arch-m-train">
+        <span class="sr-arch-m-badge">Training only (discarded at deployment)</span>
+        <ul>
+          <li><strong>Auxiliary SysID Regression Head:</strong> <code>10 &#x2192; 64 &#x2192; 71</code> (<code>0.01 &#x00d7; MSE</code> on 71 normalized physical-DR params)</li>
+          <li><strong>Differentiable World Model:</strong> 32-step imagined BPTT rollout</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <figcaption id="sr-arch-caption"><strong>Figure 1.</strong> The SuperReach actor architecture. At deployment, the actor outputs absolute joint targets (<code>q_des</code>) from a 16-frame proprioceptive history and the requested goal; the <code>10 &#x2192; 64 &#x2192; 71</code> auxiliary SysID regression head and 32-step differentiable world model are training-only and discarded at deployment.</figcaption>
+</figure>

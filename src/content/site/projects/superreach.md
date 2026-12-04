@@ -7,7 +7,7 @@ order: 0
 featured: true
 spotlight: true
 link: "/projects/superreach/"
-excerpt: "A training method for accurate, robust six-axis robot-arm controllers using 320 ms online SysID and differentiable world-model training. Validated in MuJoCo on OpenYAM (421.83 to 18.93 mm P95 at 2.0 kg) and Metal Arm (107.53 to 28.10 mm at 3.0 kg) versus a nominal-only learned baseline."
+excerpt: "A general training method for accurate robot-arm control under changing loads and delays. In MuJoCo, OpenYAM and MakerMods Metal Arm averaged 0.71 and 1.30 mm TCP error in the final second under centered simulated loads of 2.0 and 3.0 kg, respectively."
 cover: "/superreach/architecture.png"
 media_credit: "SuperReach actor architecture for online system identification."
 ---
