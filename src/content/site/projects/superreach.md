@@ -7,7 +7,7 @@ order: 0
 featured: true
 spotlight: true
 link: "/projects/superreach/"
-excerpt: "A learned controller for six-axis robot arms. With physical domain randomization, simulated centered-payload P95 tool error fell from 421.83 to 18.93 mm on OpenYAM (2 kg) and from 107.53 to 28.10 mm on Metal Arm (3 kg) versus a nominal-only baseline, with modest trade-offs in 40 ms hold error."
-cover: "/superreach/sandbox-metal.png"
-media_credit: "MakerMods Metal Arm in the SuperReach browser sandbox."
+excerpt: "A training method for accurate, robust six-axis robot-arm controllers using 320 ms online SysID and differentiable world-model training. Validated in MuJoCo on OpenYAM (421.83 to 18.93 mm P95 at 2.0 kg) and Metal Arm (107.53 to 28.10 mm at 3.0 kg) versus a nominal-only learned baseline."
+cover: "/superreach/architecture.png"
+media_credit: "SuperReach actor architecture for online system identification."
 ---
