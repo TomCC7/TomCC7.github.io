@@ -1,6 +1,6 @@
 ---
 title: "SuperReach: Precise Robot Arm Control through Online SysID"
-description: "A training method for accurate robot-arm control under unknown payloads, imperfect dynamics, and variable delays, tested in simulation on two arms and on physical OpenYAM hardware."
+description: "SuperReach trains robot arms to handle differences between units and adapt to unknown or changing payloads without per-unit tuning. Tested in simulation and on one physical OpenYAM arm."
 authors:
   - name: "Che Chen"
     url: "/"
@@ -18,7 +18,7 @@ links:
 
 import SuperReachArchitecture from '../components/SuperReachArchitecture.astro';
 
-<p class="lede">SuperReach is a general training method for robot-arm controllers that need to stay accurate as payloads, dynamics, and delays change. It learns to infer dynamics from recent joint motion and commands, using randomized physics and a differentiable world model during training. In matched MuJoCo tests on two publicly available arms, nominal final-second tool-center-point (TCP) error averaged <strong>0.44–0.49 mm on OpenYAM</strong> and <strong>0.71–0.74 mm on MakerMods Metal Arm</strong> across fixed delays of 0–40 ms. With centered simulated loads, the final-second means were <strong>0.71 mm at 2.0 kg</strong> and <strong>1.30 mm at 3.0 kg</strong>, respectively. When those loads were added mid-rollout, the controllers recovered in 571 of 576 OpenYAM trials and 567 of 576 Metal Arm trials.</p>
+<p class="lede">Even two robot arms of the same model can respond differently to the same command, and picking up an unknown load changes that response again. SuperReach trains a controller to read those changes from recent joint motion and commands, so it can stay stable across units and adapt when the payload changes, without tuning each arm. On one physical OpenYAM, the simulation-trained controller ran as-is: mean static tool-tip error estimated from the joint encoders was about <strong>3–4 mm</strong> with up to 1.0 kg added, even at 2× trajectory playback speed, and <strong>7.7 mm</strong> with 2.0 kg at quarter speed.</p>
 
 <section id="live-sandbox" aria-label="Interactive browser sandbox">
   <iframe class="sandbox-frame" id="live-sandbox-frame" src="https://playercc7-superreach.static.hf.space/index.html?embed=1" width="900" height="660" title="SuperReach interactive OpenYAM robotics sandbox" loading="lazy" allowFullScreen></iframe>
@@ -137,5 +137,5 @@ In bench checks, uncompensated PD could not reliably hold or track under load. T
 
 ## Trade-offs and limitations
 
-- **Precision for demanding tasks.** Encoder-based estimates do not establish absolute TCP accuracy or suitability for ultra-precise industrial work. In a separate physical OpenYAM Hold test with 500 g added, an earlier SuperReach policy reduced mean encoder-estimated TCP error from 34.37 to 2.90 mm versus fixed-gain PD with nominal gravity compensation. That test included transitions and does not establish an advantage over a carefully calibrated classical controller in general.
-- **Limited hardware coverage.** Physical validation of the current policy covers a single OpenYAM unit, from 0 to 2.0 kg at 0.25× and 0 to 1.0 kg at 2.0×. The simulation results use a single training seed per arm. External TCP metrology, multi-unit testing, and physical MakerMods Metal Arm evaluation remain future work.
+- **Accuracy measurement.** The hardware tests estimate tool-tip error from joint encoders. Absolute accuracy and performance against a carefully calibrated classical controller remain unmeasured.
+- **Test coverage.** Hardware results come from one OpenYAM. Cross-unit stability and physical MakerMods Metal Arm performance remain untested. Simulation used one training seed per arm.

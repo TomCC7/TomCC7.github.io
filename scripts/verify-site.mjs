@@ -186,8 +186,10 @@ try {
           for (const hash of sectionIds) await page.locator(`#toc a[href="${hash}"]`).waitFor({ state: 'attached' });
           report.matrix.at(-1).superreach = { sectionIds, iframeSrc: await iframe.getAttribute('src') };
 
-          const lede = page.locator('main .lede');
-          assert.match(await lede.innerText(), /0\.44–0\.49 mm on OpenYAM.*0\.71–0\.74 mm on MakerMods Metal Arm.*0\.71 mm at 2\.0 kg.*1\.30 mm at 3\.0 kg/);
+          const lede = await page.locator('main .lede').innerText();
+          assert.match(lede, /unknown load.*stay stable across units and adapt when the payload changes, without tuning each arm/s);
+          assert.match(lede, /one physical OpenYAM.*mean static tool-tip error estimated from the joint encoders.*3–4 mm with up to 1\.0 kg added.*2× trajectory playback speed.*7\.7 mm with 2\.0 kg at quarter speed/s);
+          assert.doesNotMatch(lede, /MuJoCo|0\.44|0\.71|1\.30|57[16]\s*(?:of|\/)\s*576/);
 
           const text = await page.locator('main').innerText();
           assert.doesNotMatch(text, INTERNAL_WORDING_RE, 'Internal lab wording found in article');

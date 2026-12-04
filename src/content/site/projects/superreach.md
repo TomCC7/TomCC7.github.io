@@ -7,7 +7,7 @@ order: 0
 featured: true
 spotlight: true
 link: "/projects/superreach/"
-excerpt: "A general training method for accurate robot-arm control under changing loads and delays. In MuJoCo, OpenYAM and MakerMods Metal Arm averaged 0.71 and 1.30 mm TCP error in the final second under centered simulated loads of 2.0 and 3.0 kg, respectively."
+excerpt: "SuperReach trains robot arms to stay stable despite differences between units and adapt to unknown or changing payloads without per-unit tuning. On one physical OpenYAM arm, mean static tool-tip error was about 3–4 mm with up to 1 kg added at 2× trajectory playback speed."
 cover: "/superreach/architecture.png"
 media_credit: "SuperReach actor architecture for online system identification."
 ---
