@@ -1,6 +1,6 @@
 ---
 title: "SuperReach: Precise Robot Arm Control through Online SysID"
-description: "A general training method for accurate robot-arm control under unknown payloads, imperfect dynamics models, and variable delays, evaluated in simulation on OpenYAM and MakerMods Metal Arm."
+description: "A training method for accurate robot-arm control under unknown payloads, imperfect dynamics, and variable delays, tested in simulation on two arms and on physical OpenYAM hardware."
 authors:
   - name: "Che Chen"
     url: "/"
@@ -81,11 +81,13 @@ Policies train on collision-screened task-space reference trajectories spanning 
 
 The public [SuperReach repository](https://github.com/TomCC7/superreach) packages the end-to-end [URDF-to-simulation pipeline](https://github.com/TomCC7/superreach/blob/147234059da22dceae971fa1429be2f0c0d0e050/docs/urdf-pipeline.md)—preparing the URDF and MuJoCo scene with actuator and collision geometry, generating a collision-screened trajectory bank, running training, and exporting the frozen ONNX/browser actor—so practitioners can apply this training method to other arms with suitable models, actuator settings, and trajectory data.
 
-## Simulation results
+## Results
+
+### Simulation results
 
 We validate the method on two publicly available arms—**OpenYAM** and **MakerMods Metal Arm**—in matched native MuJoCo evaluations at 50 Hz. Each condition evaluates 192 held-out references across all three modes (576 rollouts per condition, 300 post-step samples per rollout; 5,760 rollouts per OpenYAM checkpoint and 6,912 per Metal Arm checkpoint, with `0` native rollout failures). Each physical-DR policy is compared against a **same-robot nominal-only learned baseline** trained under the same framework without physical domain randomization (this baseline is a nominal-only learned policy, not a manually calibrated classical PD + gravity-compensation controller).
 
-### Nominal fixed-delay tracking
+#### Nominal fixed-delay tracking
 
 Nominal tests evaluate unloaded tracking at fixed 0, 20, and 40 ms action delays with zero observation delay. Overall and final-second TCP means pool all 576 cases at each delay; the HOLD mean scores stationary-reference cases only. The table reports delay in ms and mean TCP errors in mm.
 
@@ -98,7 +100,7 @@ Nominal tests evaluate unloaded tracking at fixed 0, 20, and 40 ms action delays
 | Metal Arm | 20 | 5.65 | 1.15 | 0.71 |
 | Metal Arm | 40 | 7.38 | 1.26 | 0.72 |
 
-### Payload adaptation and load-jump recovery
+#### Payload adaptation and load-jump recovery
 
 Payload tests attach centered or offset-perturbed rigid masses at the TCP (2.0 kg on OpenYAM, 3.0 kg on Metal Arm). Pooled P95 is computed across all scored ticks rather than averaged over per-rollout percentiles. In the load-jump test, the payload switches from 0 kg to full test mass mid-rollout; recovery requires 10 consecutive ticks at or below 10 mm TCP error. These loads are simulation stress points rather than physical hardware ratings.
 
@@ -113,8 +115,27 @@ The two P95 rows show baseline → physical-DR error. The final-second and recov
 
 Under the nominal-only learned baseline, centered full-load P95 error exceeds 100 mm on Metal Arm and 400 mm on OpenYAM, and load-jump recovery succeeds on only `3 / 576` (OpenYAM) and `53 / 576` (Metal Arm) rollouts. Adding physical domain randomization and online SysID brings OpenYAM centered 2.0 kg final-second error down to **0.71 mm**, cuts full-load P95 error by more than 20× on OpenYAM and nearly 4× on Metal Arm, and recovers on **571 / 576** and **567 / 576** mid-rollout load jumps.
 
-### Trade-offs and limitations
+### Real OpenYAM Hardware Evaluation
 
-- **Precision for demanding tasks.** The results do not establish the accuracy needed for ultra-precise industrial work. On a low-cost physical OpenYAM, an earlier SuperReach policy reduced mean encoder-estimated TCP error in the Hold task from **34.37 to 2.90 mm** with 500 g added, compared with fixed-gain PD and nominal gravity compensation. That comparison included transitions and does not establish an advantage over a carefully calibrated classical controller in general. In simulation, the current policy’s stationary HOLD error still exceeds 1 mm at 40 ms on OpenYAM and at all tested delays on Metal Arm.
-- **Incomplete sim-to-real physics.** Broad domain randomization does not reproduce every real-world nonlinearity. Static friction (stiction) and mechanical backlash can affect small corrections and direction changes, so simulated accuracy should not be treated as a hardware specification. The early bench results show practical gains in the tested tasks, but do not quantify how much of the remaining error is due to either effect.
-- **Limited hardware coverage.** The earlier OpenYAM tests used one recording per controller, load, and supported task, at 0 and 500 g, and estimated TCP from joint encoders rather than external ground truth. The simulation results above use a single training seed per arm. Broader physical OpenYAM testing of the current policy, including measured TCP accuracy and payload and latency sweeps, is next.
+We ran the same frozen, simulation-trained OpenYAM policy on one physical arm at 50 Hz over WebCAN, without fine-tuning or per-unit calibration. Each run scored 7 static waypoints (525 samples) and 3 dynamic trajectories—reach, sweep, and orbit (900 samples)—for 1,425 samples total. Playback speed scales the dynamic reference, not the controller rate. TCP position and orientation come from joint encoders and forward kinematics, not external metrology.
+
+The table reports mean / 95th-percentile (P95) TCP position error in mm. Two unloaded runs at 0.25× had static means of 2.75 and 2.82 mm; the table shows the later run, whose mean orientation errors were 0.50° static and 0.77° dynamic.
+
+| Speed | Added load (kg) | Static (mm) | Dynamic (mm) |
+|:---|---:|---:|---:|
+| 0.25× | 0 | 2.75 / 4.46 | 4.82 / 6.71 |
+| 0.25× | 0.5 | 3.79 / 5.83 | 5.45 / 7.37 |
+| 0.25× | 1.0 | 4.82 / 6.08 | 6.27 / 8.58 |
+| 0.25× | 2.0 | 7.65 / 10.97 | 8.68 / 11.76 |
+| 2.0× | 0 | 3.02 / 4.41 | 6.89 / 15.23 |
+| 2.0× | 0.5 | 3.79 / 5.08 | 7.57 / 17.57 |
+| 2.0× | 1.0 | 3.86 / 6.76 | 9.38 / 19.63 |
+
+At 2.0×, static mean error was **3.02–3.86 mm** through 1.0 kg, while dynamic P95 rose to **15.23–19.63 mm**. Static mean error reached **7.65 mm** at 2.0 kg at 0.25×. For context, unloaded stationary HOLD error was 0.75–0.83 mm in nominal simulation at 0–20 ms action delay, but the protocols differ. Stiction, backlash, and unmodeled actuator or link compliance are plausible contributors to the gap; these runs do not isolate them.
+
+In bench checks, uncompensated PD could not reliably hold or track under load. That is a qualitative observation, not a matched comparison against calibrated PD with gravity compensation. We tested 2.0 kg only at 0.25× because sustained dynamic motion at 1.0 kg and 2.0× already ran the motors hot. These tests do not establish payload or thermal ratings.
+
+## Trade-offs and limitations
+
+- **Precision for demanding tasks.** Encoder-based estimates do not establish absolute TCP accuracy or suitability for ultra-precise industrial work. In a separate physical OpenYAM Hold test with 500 g added, an earlier SuperReach policy reduced mean encoder-estimated TCP error from 34.37 to 2.90 mm versus fixed-gain PD with nominal gravity compensation. That test included transitions and does not establish an advantage over a carefully calibrated classical controller in general.
+- **Limited hardware coverage.** Physical validation of the current policy covers a single OpenYAM unit, from 0 to 2.0 kg at 0.25× and 0 to 1.0 kg at 2.0×. The simulation results use a single training seed per arm. External TCP metrology, multi-unit testing, and physical MakerMods Metal Arm evaluation remain future work.

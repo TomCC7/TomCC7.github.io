@@ -157,16 +157,32 @@ try {
             wrapper.scrollLeft = 1e5;
             return { tableWidth: table.scrollWidth, wrapperWidth: wrapper.clientWidth, wrapperScrollWidth: wrapper.scrollWidth, scrollLeft: wrapper.scrollLeft, clippedCells };
           }));
-          assert.equal(tables.length, 2);
+          assert.equal(tables.length, 3);
+          const hardwareHeading = page.locator('#real-openyam-hardware-evaluation');
+          await hardwareHeading.waitFor({ state: 'visible' });
+          const hardwareTable = page.locator('main table').filter({ hasText: 'Added load (kg)' });
+          const hardwareCells = await hardwareTable.locator('tr').evaluateAll(rows => rows.map(row =>
+            [...row.cells].map(cell => cell.textContent.trim())
+          ));
+          assert.deepEqual(hardwareCells, [
+            ['Speed', 'Added load (kg)', 'Static (mm)', 'Dynamic (mm)'],
+            ['0.25×', '0', '2.75 / 4.46', '4.82 / 6.71'],
+            ['0.25×', '0.5', '3.79 / 5.83', '5.45 / 7.37'],
+            ['0.25×', '1.0', '4.82 / 6.08', '6.27 / 8.58'],
+            ['0.25×', '2.0', '7.65 / 10.97', '8.68 / 11.76'],
+            ['2.0×', '0', '3.02 / 4.41', '6.89 / 15.23'],
+            ['2.0×', '0.5', '3.79 / 5.08', '7.57 / 17.57'],
+            ['2.0×', '1.0', '3.86 / 6.76', '9.38 / 19.63'],
+          ]);
           for (const table of tables) {
             assert.ok(table.tableWidth <= table.wrapperWidth, JSON.stringify(table));
             assert.equal(table.wrapperScrollWidth, table.wrapperWidth);
             assert.equal(table.scrollLeft, 0);
             assert.deepEqual(table.clippedCells, []);
           }
-          report.matrix.at(-1).tables = tables;
+          Object.assign(report.matrix.at(-1), { tables, hardwareCells });
 
-          const sectionIds = ['#problem-model-mismatch-and-unit-to-unit-variation', '#method', '#simulation-results'];
+          const sectionIds = ['#problem-model-mismatch-and-unit-to-unit-variation', '#method', '#results', '#simulation-results', '#real-openyam-hardware-evaluation'];
           for (const hash of sectionIds) await page.locator(`#toc a[href="${hash}"]`).waitFor({ state: 'attached' });
           report.matrix.at(-1).superreach = { sectionIds, iframeSrc: await iframe.getAttribute('src') };
 
@@ -181,7 +197,7 @@ try {
           assert.match(text, /421\.83 → 18\.93\s+107\.53 → 28\.10/);
           assert.match(text, /571 \/ 576.*567 \/ 576/s);
           assert.match(text, /not an autoencoder/);
-          assert.match(text, /stiction.*backlash/);
+          assert.match(text, /stiction.*backlash/i);
 
           // Verify collapsible details opens cleanly
           const details = page.locator('main details.sr-details');
@@ -200,10 +216,10 @@ try {
             await page.waitForFunction(() => document.querySelector('#toc .toc-sec.is-active > a')?.getAttribute('href') === '#method');
           }
           await page.locator('#toc a[href="#simulation-results"]').click();
-          await page.waitForFunction(() => location.hash === '#simulation-results' && document.querySelector('#simulation-results').getBoundingClientRect().top < innerHeight && document.querySelector('#toc .toc-sec.is-active > a')?.getAttribute('href') === '#simulation-results');
+          await page.waitForFunction(() => location.hash === '#simulation-results' && document.querySelector('#simulation-results').getBoundingClientRect().top < innerHeight && document.querySelector('#toc a[aria-current]')?.getAttribute('href') === '#simulation-results');
           report.interactions[`${device}-${theme}-toc`] = {
             hash: new URL(page.url()).hash,
-            active: await page.locator('#toc li.is-active > a').getAttribute('href'),
+            active: await page.locator('#toc a[aria-current]').getAttribute('href'),
             citation: await page.locator('footer .citation.long').textContent(),
           };
           if (device === 'desktop' && theme === 'dark') {
