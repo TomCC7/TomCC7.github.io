@@ -99,10 +99,10 @@ try {
           assert.equal(await page.locator('main figure').count(),9);
           const charts = await page.locator('main research-chart').evaluateAll(elements => elements.map(el => el.dataset.chart));
           assert.deepEqual(charts, ['payload-sweep','payload-tracking','design-ablations']);
-          const sectionIds = ['#training-and-the-urdf-to-simulation-pipeline','#n81-small-arm-benchmarks','#physical-openyam-hardware','#what-actually-matters'];
+          const sectionIds = ['#training-and-the-urdf-to-simulation-pipeline','#physical-dr-small-arm-benchmarks','#physical-openyam-hardware','#what-actually-matters'];
           for (const hash of sectionIds) await page.locator(`#toc a[href="${hash}"]`).waitFor({state:'attached'});
           report.matrix.at(-1).superreach = {charts, sectionIds};
-          for (const [index, section] of ['training','n81','hardware','ablation'].entries()) {
+          for (const [index, section] of ['training','physical-dr','hardware','ablation'].entries()) {
             await page.locator(`main ${sectionIds[index]}`).scrollIntoViewIfNeeded();
             await page.screenshot({path:join(evidence,`superreach-${section}-${device}-${theme}.png`),animations:'disabled'});
           }
@@ -111,12 +111,13 @@ try {
           assert.deepEqual(await screenshot.evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight];}),[1440,900]);
           const lede = page.locator('main .lede');
           assert.match(await lede.innerText(), /421\.83 to 18\.93 mm.*107\.53 to 28\.10 mm/);
-          const n81 = page.locator('#n81-small-arm-benchmarks');
-          const tables = n81.locator('xpath=following-sibling::*[self::div[contains(@class, "table-scroll")] or self::table][1]');
+          const bench = page.locator('#physical-dr-small-arm-benchmarks');
+          const tables = bench.locator('xpath=following-sibling::*[self::div[contains(@class, "table-scroll")] or self::table][1]');
           assert.match(await tables.innerText(), /OpenYAM\s+40 ms\s+7\.97 mm\s+1\.36 mm\s+0\.49 mm/);
           assert.match(await tables.innerText(), /Metal Arm\s+40 ms\s+7\.38 mm\s+1\.26 mm\s+0\.72 mm/);
           const text = await page.locator('main').innerText();
-          assert.match(text, /Neither arm passed all promotion gates/);
+          assert.match(text, /Key trade-offs remain before physical deployment/);
+          assert.doesNotMatch(text, /\b(?:N81|N64|N53|N54|N79|N80|e6_submm)\b|promotion gate/i);
           assert.match(text, /571 \/ 576.*567 \/ 576/s);
           assert.match(text,/0\.095 mm/); assert.match(text,/0\.0% minimum peak torque margin/); assert.match(text,/Paired comparison against gravity-compensated PD/);
           await page.locator('#toc a[href="#simulation-results"]').waitFor({state:'attached'});
@@ -130,8 +131,8 @@ try {
             assert.equal(state.tocPosition,'sticky');
             await page.waitForFunction(()=>document.querySelector('#toc .toc-sec.is-active > a')?.getAttribute('href')==='#controller-design');
           }
-          await page.locator('#toc a[href="#n81-small-arm-benchmarks"]').click();
-          await page.waitForFunction(()=>location.hash==='#n81-small-arm-benchmarks' && document.querySelector('#n81-small-arm-benchmarks').getBoundingClientRect().top < innerHeight && document.querySelector('#toc .toc-sec.is-active > a')?.getAttribute('href')==='#n81-small-arm-benchmarks');
+          await page.locator('#toc a[href="#physical-dr-small-arm-benchmarks"]').click();
+          await page.waitForFunction(()=>location.hash==='#physical-dr-small-arm-benchmarks' && document.querySelector('#physical-dr-small-arm-benchmarks').getBoundingClientRect().top < innerHeight && document.querySelector('#toc .toc-sec.is-active > a')?.getAttribute('href')==='#physical-dr-small-arm-benchmarks');
           report.interactions[`${device}-${theme}-toc`] = {hash:new URL(page.url()).hash, active:await page.locator('#toc li.is-active > a').getAttribute('href'), citation:await page.locator('footer .citation.long').textContent()};
           if (device==='desktop'&&theme==='dark') await page.screenshot({path:join(evidence,'superreach-results-dark.png'),animations:'disabled'});
         }

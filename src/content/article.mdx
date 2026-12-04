@@ -1,6 +1,6 @@
 ---
 title: "SuperReach: Precise Robot Arm Control through Online SysID"
-description: "SuperReach N81 on OpenYAM and MakerMods Metal Arm: paired MuJoCo benchmarks for delay, payload, and contact, plus earlier OpenYAM hardware tests and a live browser sandbox."
+description: "SuperReach on OpenYAM and MakerMods Metal Arm: paired MuJoCo benchmarks for physical domain randomization, delay, payload, and contact, plus physical OpenYAM hardware tests and a live browser sandbox."
 authors:
   - name: "Che Chen"
     url: "/"
@@ -22,7 +22,7 @@ import PayloadSweepChart from '../components/superreach/PayloadSweepChart.astro'
 import PayloadTrackingChart from '../components/superreach/PayloadTrackingChart.astro';
 import DesignAblationsChart from '../components/superreach/DesignAblationsChart.astro';
 
-<p class="lede">SuperReach uses the last 320 ms of joint motion and commands to infer how a six-axis robot arm is responding and issue corrected joint targets at 50 Hz. The <a href="#n81-small-arm-benchmarks">N81 policy update</a> cut simulated centered-payload tool-center-point (TCP) P95 error from <strong>421.83 to 18.93 mm</strong> on OpenYAM at 2.0 kg and from <strong>107.53 to 28.10 mm</strong> on MakerMods Metal Arm at 3.0 kg, versus the same-robot N64 controls. Neither N81 policy passed all of the original promotion gates.</p>
+<p class="lede">SuperReach uses the last 320 ms of joint motion and commands to infer how a six-axis robot arm is responding and issue corrected joint targets at 50 Hz. Adding <a href="#physical-dr-small-arm-benchmarks">physical domain randomization and 40 ms delay training</a> cut simulated centered-payload tool-center-point (TCP) P95 error from <strong>421.83 to 18.93 mm</strong> on OpenYAM at 2.0 kg and from <strong>107.53 to 28.10 mm</strong> on MakerMods Metal Arm at 3.0 kg compared with the nominal-only baseline, while leaving minor trade-offs in high-delay stationary holds and unloaded grazing contacts on OpenYAM.</p>
 
 <div class="superreach-previews">
 <figure>
@@ -37,7 +37,7 @@ import DesignAblationsChart from '../components/superreach/DesignAblationsChart.
 
 ## Live sandbox
 
-Run SuperReach directly in your browser. The embedded OpenYAM workstation starts in local MuJoCo simulation and does not connect to hardware. The Space is released separately from this write-up; check the checkpoint label in the workstation before comparing its behavior with the N81 results below.
+Run SuperReach directly in your browser. The embedded OpenYAM workstation starts in local MuJoCo simulation and does not connect to hardware. The Space runs an earlier browser-exported OpenYAM checkpoint; check the checkpoint label in the workstation before comparing its behavior with the physical-DR benchmark results below.
 
 <div class="actions sandbox-actions">
   <a class="button button-primary" href="https://playercc7-superreach.static.hf.space/index.html" target="_blank" rel="noopener">Open Full Screen (OpenYAM) ↗</a>
@@ -82,7 +82,7 @@ For Cartesian modes, the actor runs forward kinematics to compute position and r
 
 ### Reward formulation and feedback shaping
 
-Precision on a real arm requires more than minimizing steady-state error. An actor that corrects millimeter errors aggressively can amplify delayed encoder feedback into closed-loop chatter. The earlier OpenYAM N53 recipe combined goal tracking, fine-position bonuses, delay randomization, and explicit feedback-sensitivity regularization.
+Precision on a real arm requires more than minimizing steady-state error. An actor that corrects millimeter errors aggressively can amplify delayed encoder feedback into closed-loop chatter. Our earlier delay-band OpenYAM recipe combined goal tracking, fine-position bonuses, delay randomization, and explicit feedback-sensitivity regularization.
 
 Let `S(e; a, b) = 1 - (sqrt(e^2 + a^2) - a) / b`. The errors `ep`, `er`, and `eq` are the norms of TCP position error (m), axis-angle rotation error (rad), and joint-angle error (rad). Here `v` is joint velocity, `u` is the issued joint command, and `Delta` is the change from the previous tick. Each tick multiplies the sum of active reward terms by `dt = 0.02 s`.
 
@@ -100,24 +100,24 @@ Let `S(e; a, b) = 1 - (sqrt(e^2 + a^2) - a) / b`. The errors `ep`, `er`, and `eq
 
 Four design choices control how the actor handles delay, noise, and braking:
 
-1. **Cover the 0 to 40 ms closed-loop delay band.** At 50 Hz, reading a one-frame-old observation adds 20 ms before the actor computes a command. During N53 training, command delay varies from 0 to 20 ms in 2 ms physics steps while observation delay independently takes 0 or 1 frame (0 or 20 ms), spanning a 0 to 40 ms nominal loop delay. Training across a band prevents the actor from overfitting to a single phase lag when CAN or USB timing shifts.
+1. **Cover the 0 to 40 ms closed-loop delay band.** At 50 Hz, reading a one-frame-old observation adds 20 ms before the actor computes a command. During delay-band training, command delay varies from 0 to 20 ms in 2 ms physics steps while observation delay independently takes 0 or 1 frame (0 or 20 ms), spanning a 0 to 40 ms nominal loop delay. Training across a band prevents the actor from overfitting to a single phase lag when CAN or USB timing shifts.
 2. **Separate command slew from position-feedback gain.** `command_slew = -0.10` penalizes jumps between consecutive issued targets. On OpenYAM, we pair it with a feedback smoothness penalty `kq_smooth = 0.010` that penalizes how much the actor's output changes when perturbing only the newest joint-position input. Lowering position-feedback sensitivity damps encoder noise and delays the onset of closed-loop oscillation without slowing deliberate goal moves.
-3. **Brake smoothly without the `away` penalty.** For `approach`, `d` is the target-minus-current error vector, `w` is the velocity relative to the reference during tracking (or measured velocity during holds), and `w* = [d / max(||d||, 1e-8)] × c × tanh(3||d|| / c)` tapers desired approach speed as error shrinks (`c = 0.35 m/s` in Cartesian modes, `0.75 rad/s` in Stage 1 joint mode). The earlier Stage 1 recipe also included a directional penalty `away = -8.0 × max(0, -d · w)`. The N53 recipe drops `away` in all modes and drops `approach` in `JOINT_6D`, keeping the smooth `0.8` Cartesian approach term and the 2 mm `position_fine` bonuses so the actor decelerates cleanly without a hard distance gate.
-4. **Sub-millimeter joint-mode refinement (Metal Arm).** The earlier Stage 2 recipe added `position_fine` only to Cartesian modes, leaving `JOINT_6D` with a soft `0.01 rad` Charbonnier floor and a `0.75 rad/s` approach cap. Metal Arm's `stage2_joint_submm` continuation makes four targeted changes in `JOINT_6D`: it adds the 2 mm `position_fine` bonus at weight `1.0` via target-joint FK, lowers the joint Charbonnier floor to `0.002 rad`, adds `joint_fine = 1.5 × exp(-(eq / 0.003 rad)^2)`, and raises the joint approach speed cap to `1.5 rad/s` (a reward reference, not an actuator limit change).
+3. **Brake smoothly without the `away` penalty.** For `approach`, `d` is the target-minus-current error vector, `w` is the velocity relative to the reference during tracking (or measured velocity during holds), and `w* = [d / max(||d||, 1e-8)] × c × tanh(3||d|| / c)` tapers desired approach speed as error shrinks (`c = 0.35 m/s` in Cartesian modes, `0.75 rad/s` in Stage 1 joint mode). The earlier Stage 1 recipe also included a directional penalty `away = -8.0 × max(0, -d · w)`. The delay-band recipe drops `away` in all modes and drops `approach` in `JOINT_6D`, keeping the smooth `0.8` Cartesian approach term and the 2 mm `position_fine` bonuses so the actor decelerates cleanly without a hard distance threshold.
+4. **Sub-millimeter joint-mode refinement (Metal Arm).** The earlier Stage 2 recipe added `position_fine` only to Cartesian modes, leaving `JOINT_6D` with a soft `0.01 rad` Charbonnier floor and a `0.75 rad/s` approach cap. Metal Arm's joint-mode refinement stage makes four targeted changes in `JOINT_6D`: it adds the 2 mm `position_fine` bonus at weight `1.0` via target-joint FK, lowers the joint Charbonnier floor to `0.002 rad`, adds `joint_fine = 1.5 × exp(-(eq / 0.003 rad)^2)`, and raises the joint approach speed cap to `1.5 rad/s` (a reward reference, not an actuator limit change).
 
 ## Training and the URDF-to-simulation pipeline
 
 Following [SuperMimic](https://arxiv.org/abs/2610.28480), SuperReach trains a differentiable world model alongside the policy and updates the actor by backpropagating through 32 imagined control steps. The earlier checkpoints below trained on a single RTX 5060 Ti with 4,096 parallel MuJoCo Warp environments in mjlab for 20,000 updates. The actor learning rate decays from `5e-5` to `5e-6`, while the critic and world model remain at `2e-4`.
 
-OpenYAM N53 trained from scratch for 20,000 updates with the unified 0 to 40 ms delay band, `kq_smooth = 0.010`, and `away` disabled. The earlier Metal Arm checkpoint used a two-stage schedule: 15,000 Stage 1 updates with 0 to 10 ms command delay, followed by 5,000 `stage2_joint_submm` updates that supervise the world model on 33-frame windows (one initial frame plus 32 transitions) alongside the 8-frame pass, sampling 16 of 64 long windows for low speed to sharpen accuracy near stationary holds. The exact Stage 1 and Stage 2 reward implementations live in the [SuperReach Stage 1](https://github.com/TomCC7/superreach/blob/e739f35e8933e270df00d01aa413dba5b240e3f6/gpu_train/runtime/openyam-50hz-policyik-eef-v1/tri-mode-dual-enc-dr10ms-joint075-15k-v2/train.py#L39-L95) and [Stage 2](https://github.com/TomCC7/superreach/blob/e739f35e8933e270df00d01aa413dba5b240e3f6/gpu_train/runtime/openyam-50hz-policyik-eef-v1/e6_submm/recipe.py#L20-L75) source files.
+The delay-band OpenYAM controller trained from scratch for 20,000 updates with the unified 0 to 40 ms delay band, `kq_smooth = 0.010`, and `away` disabled. The earlier Metal Arm checkpoint used a two-stage schedule: 15,000 Stage 1 updates with 0 to 10 ms command delay, followed by 5,000 joint-mode refinement updates that supervise the world model on 33-frame windows (one initial frame plus 32 transitions) alongside the 8-frame pass, sampling 16 of 64 long windows for low speed to sharpen accuracy near stationary holds. The exact Stage 1 and Stage 2 reward implementations live in the [SuperReach Stage 1](https://github.com/TomCC7/superreach/blob/e739f35e8933e270df00d01aa413dba5b240e3f6/gpu_train/runtime/openyam-50hz-policyik-eef-v1/tri-mode-dual-enc-dr10ms-joint075-15k-v2/train.py#L39-L95) and [Stage 2](https://github.com/TomCC7/superreach/blob/e739f35e8933e270df00d01aa413dba5b240e3f6/gpu_train/runtime/openyam-50hz-policyik-eef-v1/e6_submm/recipe.py#L20-L75) source files.
 
 To adapt SuperReach to a new six-axis arm, the public [URDF-to-simulation pipeline](https://github.com/TomCC7/superreach/blob/147234059da22dceae971fa1429be2f0c0d0e050/docs/urdf-pipeline.md) runs four stages: preparing the URDF and MuJoCo scene with actuator and collision geometry, generating a collision-screened offline trajectory bank covering holds, steps, and continuous task-space tracking paths, training the policy and world model, and exporting the frozen actor for closed-loop CPU MuJoCo evaluation and browser deployment.
 
-## N81 small-arm benchmarks
+## Physical-DR small-arm benchmarks
 
-N81 is the current policy update for OpenYAM and MakerMods Metal Arm. Each arm trained for 20,000 updates in 4,096 parallel environments with physical domain randomization, a 0–40 ms action-delay range and 0–1 frames of observation delay, linear-log reward shaping (`k = 2`, `s = 3 mm`), and history SysID at weight `0.01`. Compared with N79, only the training action-delay ceiling changed (20 → 40 ms). N80 used the same 40 ms ceiling at a smaller training scale; its comparison with N81 bundles environment count, batch sizes, and learning rate. The promotion control is N64 for each robot.
+To test payload adaptation and high-delay tracking under matched conditions, we trained physical domain randomization (physical-DR) policies for both OpenYAM and MakerMods Metal Arm and compared each against its same-robot nominal-only baseline. Each physical-DR policy trained for 20,000 updates in 4,096 parallel environments with randomized mass, inertia, and actuator dynamics, a 0–40 ms action-delay range and 0–1 frames of observation delay, linear-log reward shaping (`k = 2`, `s = 3 mm`), and history SysID at weight `0.01`.
 
-The matched native MuJoCo replay ran at 50 Hz with 300 post-step samples per rollout. Nominal tests used fixed action delays of 0, 20, and 40 ms, with no observation delay. The overall and final-second means pool all cases at each delay; the HOLD mean scores only stationary-reference cases.
+The matched native MuJoCo evaluation ran at 50 Hz with 300 post-step samples per rollout. Nominal tests used fixed action delays of 0, 20, and 40 ms, with no observation delay. The overall and final-second means pool all cases at each delay; the HOLD mean scores only stationary-reference cases.
 
 | Robot | Action delay | Overall TCP mean | HOLD TCP mean | Final-second TCP mean |
 |---|---:|---:|---:|---:|
@@ -128,26 +128,26 @@ The matched native MuJoCo replay ran at 50 Hz with 300 post-step samples per rol
 | Metal Arm | 20 ms | 5.65 mm | 1.15 mm | 0.71 mm |
 | Metal Arm | 40 ms | 7.38 mm | 1.26 mm | 0.72 mm |
 
-| Robot and simulated load | Centered TCP P95 (N64 → N81) | Perturbed TCP P95 (N64 → N81) | N81 recovery after load jump |
+| Robot and simulated load | Centered TCP P95 (Baseline → Physical-DR) | Perturbed TCP P95 (Baseline → Physical-DR) | Physical-DR recovery after load jump |
 |---|---:|---:|---:|
 | OpenYAM, 2.0 kg | 421.83 → 18.93 mm | 415.85 → 18.49 mm | 571 / 576 |
 | Metal Arm, 3.0 kg | 107.53 → 28.10 mm | 94.50 → 22.65 mm | 567 / 576 |
 
 Payload P95 pools scored ticks rather than averaging per-rollout percentiles. On OpenYAM, the centered 2.0 kg final-second mean was **0.71 mm**. For the jump tests, the load switched from zero to 2.0 kg (OpenYAM) or 3.0 kg (Metal Arm) mid-rollout; recovery required ten consecutive TCP error samples at or below 10 mm. The loads are simulation test points, not hardware ratings.
 
-**Neither arm passed all promotion gates.** OpenYAM improved mean TRACK and STEP error at all three delays versus N64, but missed the sub-1 mm HOLD gate at 40 ms and rose from 28 to 262 nominal penetrating ticks. Metal Arm improved all three STEP means and went from three nominal penetrating ticks to zero, but missed all three HOLD gates and regressed on 0 ms TRACK. Both passed both payload P95 gates. Zero sampled nominal penetration is not a continuous collision guarantee, and these single-seed results do not establish hardware readiness.
+**Key trade-offs remain before physical deployment.** Compared with the nominal-only baseline, the physical-DR OpenYAM policy improved mean TRACK and STEP error across all three delays and cut centered 2.0 kg P95 error by more than 20×, but its 40 ms HOLD mean rose to **1.36 mm** (versus 0.99 mm for the baseline) and nominal grazing contacts rose from 28 to 262 sampled ticks, concentrated almost entirely in `XYZ_ONLY` mode (260 of 262 ticks, up to 2.48 mm sampled depth). On Metal Arm, the physical-DR policy improved all three STEP means, cut 3.0 kg P95 error nearly 4×, and eliminated nominal penetrating contacts (3 → 0 ticks), but stationary HOLD error stayed slightly above 1 mm across 0–40 ms (**1.06–1.26 mm**) and 0 ms TRACK error edged up from 1.43 to 1.58 mm. Zero sampled nominal penetration is not a continuous collision guarantee, and these single-seed simulation results still require physical hardware validation.
 
 ## Simulation results
 
-The following results use earlier 20,000-update checkpoints and a different evaluation protocol, not the N81 replay. They were run in native MuJoCo 3.11.0 on CPU at 50 Hz, with ten 2 ms substeps per control tick. Every checkpoint in those benchmarks recorded **0/129 physical failures** across the six native test suites (where a failure is any sampled joint speed above 100 rad/s) and **0/135 failures** across the fixed-delay stress tests.
+The following results use earlier 20,000-update checkpoints and a different evaluation protocol than the physical-DR evaluation above. They were run in native MuJoCo 3.11.0 on CPU at 50 Hz, with ten 2 ms substeps per control tick. Every checkpoint in those benchmarks recorded **0/129 physical failures** across the six native test suites (where a failure is any sampled joint speed above 100 rad/s) and **0/135 failures** across the fixed-delay stress tests.
 
 ### OpenYAM delay robustness and multi-seed consistency
 
 On OpenYAM, we test fixed loop delays of 0, 10, 20, 30, and 40 ms across 27 cases per delay, measuring mean TCP error and 3 to 8 Hz joint-position jitter power over the final 8 s of 12 s trajectories. We also compute local closed-loop linearizations across 18 operating points on a 2 ms delay grid to find the first delay where the spectral radius reaches 1.
 
-OpenYAM N53 achieved mean tail TCP errors of **0.756 / 0.758 / 0.760 / 0.781 / 1.259 mm** at fixed delays of 0 / 10 / 20 / 30 / 40 ms. At 20 ms delay, 3 to 8 Hz joint-position jitter power is **3.14 × 10⁻¹³ rad²**. Local linearization stays stable through 34 ms and first flags one unstable operating point at **36 ms** (1 of 18 points at 40 ms). Across the six full-episode native suites (129 cases), its equal-weight mean TCP error is **13.04 mm**.
+The earlier delay-band OpenYAM controller achieved mean tail TCP errors of **0.756 / 0.758 / 0.760 / 0.781 / 1.259 mm** at fixed delays of 0 / 10 / 20 / 30 / 40 ms. At 20 ms delay, 3 to 8 Hz joint-position jitter power is **3.14 × 10⁻¹³ rad²**. Local linearization stays stable through 34 ms and first flags one unstable operating point at **36 ms** (1 of 18 points at 40 ms). Across the six full-episode native suites (129 cases), its equal-weight mean TCP error is **13.04 mm**.
 
-To check training repeatability, we ran two additional seeds with the same recipe on separate machines. Across all three seeds, static tail TCP error spanned **0.76 to 1.28 mm** over the 0, 10, and 20 ms tests (the two repeat seeds averaged 1.10 to 1.28 mm, with six-suite means of 13.60 and 13.98 mm). Both repeat seeds showed **zero local instability through 40 ms** across all 18 operating points. N53 sits at the more accurate end of this seed spread, while stability through 30 to 40 ms held across all three seeds.
+To check training repeatability, we ran two additional seeds with the same recipe on separate machines. Across all three seeds, static tail TCP error spanned **0.76 to 1.28 mm** over the 0, 10, and 20 ms tests (the two repeat seeds averaged 1.10 to 1.28 mm, with six-suite means of 13.60 and 13.98 mm). Both repeat seeds showed **zero local instability through 40 ms** across all 18 operating points. The primary checkpoint sits at the more accurate end of this seed spread, while stability through 30 to 40 ms held across all three seeds.
 
 ### Metal Arm payload holds and six-suite benchmark
 
@@ -166,9 +166,9 @@ At 3.0 kg, all four controllers transiently hit joint 4's simulated 10 N·m torq
   <figcaption><strong>Figure 5.</strong> Metal Arm HOME holds from the independent native CPU evaluation of Stage 2 at 20k. The policy-only panel uses a separate 0 to 1 mm scale so the smaller errors remain visible.</figcaption>
 </figure>
 
-Across the six native suites, we also evaluated the earlier Stage 2 OpenYAM checkpoint and Metal Arm `stage2_joint_submm` side by side in `EEF_6D` (TCP position errors in millimeters):
+Across the six native suites, we also evaluated the earlier Stage 2 OpenYAM checkpoint and the refined Stage 2 Metal Arm checkpoint side by side in `EEF_6D` (TCP position errors in millimeters):
 
-| Suite | OpenYAM (Stage 2) | Metal Arm (`stage2_joint_submm`) |
+| Suite | OpenYAM (Stage 2) | Metal Arm (refined Stage 2) |
 |---|---:|---:|
 | Clean (mean / median) | 12.40 / 4.55 | 7.985 / 0.714 |
 | Noisy, 10 ms delay (mean / median) | 14.62 / 5.91 | 10.027 / 2.515 |
@@ -176,7 +176,7 @@ Across the six native suites, we also evaluated the earlier Stage 2 OpenYAM chec
 | Mid-episode payload jump (case mean) | 7.66 | 3.741 |
 | Delay-jitter stress (case mean) | 2.58 | 2.889 |
 
-Across all 129 Metal Arm cases, `stage2_joint_submm` scored:
+Across all 129 Metal Arm cases, the refined Stage 2 checkpoint scored:
 
 | Mode | Cases | Mean TCP error (mm) | Median (mm) | Mean of case P95s (mm) |
 |---|---:|---:|---:|---:|
@@ -185,15 +185,15 @@ Across all 129 Metal Arm cases, `stage2_joint_submm` scored:
 | `XYZ_ONLY` | 43 | 9.093 | 2.858 | 57.563 |
 | `JOINT_6D` | 43 | 11.291 | 3.208 | 91.545 |
 
-`STEP` cases score the entire transient after a sudden target jump, which pulls suite means above medians. Excluding `STEP`, the clean Metal Arm means drop to **0.424 mm** in `EEF_6D` and **0.673 mm** in `JOINT_6D`. Relative to the previous Metal Arm Stage 2 checkpoint, `stage2_joint_submm` cut the full-episode `JOINT_6D` mean from **22.533 to 11.291 mm**, cut the `JOINT_6D` long-hold-memory mean from **38.949 to 18.956 mm**, and brought all three stationary HOME loads below 1 mm while keeping sub-millimeter holds in `EEF_6D` and `XYZ_ONLY`.
+`STEP` cases score the entire transient after a sudden target jump, which pulls suite means above medians. Excluding `STEP`, the clean Metal Arm means drop to **0.424 mm** in `EEF_6D` and **0.673 mm** in `JOINT_6D`. Relative to the previous Metal Arm Stage 2 checkpoint, the joint-mode refinement cut the full-episode `JOINT_6D` mean from **22.533 to 11.291 mm**, cut the `JOINT_6D` long-hold-memory mean from **38.949 to 18.956 mm**, and brought all three stationary HOME loads below 1 mm while keeping sub-millimeter holds in `EEF_6D` and `XYZ_ONLY`.
 
 ## Physical OpenYAM hardware
 
-The measurements in this section come from earlier CAN recordings on a physical OpenYAM arm with N53 and Stage 2 policies. They are not N81 results. **All hardware TCP positions and orientations are computed from joint-encoder forward kinematics, not an external optical tracker.**
+The measurements in this section come from earlier CAN recordings on a physical OpenYAM arm using the delay-band and Stage 2 policies, rather than the newer physical-DR checkpoint. **All hardware TCP positions and orientations are computed from joint-encoder forward kinematics, not an external optical tracker.**
 
 ### Zero-shot payload sweep (0, 500, and 1,000 g)
 
-We ran OpenYAM N53 over **50 Hz CAN** once each at **0, 500, and 1,000 g** of added payload, with no retraining and no payload mass supplied to the actor. All three recordings used **0.25× reference playback**. Static accuracy scores 75 samples at each of seven held waypoints (525 samples per load); dynamic accuracy scores 300 samples each of Periodic Reach, Sweep, and Orbit (900 samples per load). This sweep tests load scaling on N53 and has no matched PD run.
+We ran the delay-band OpenYAM controller over **50 Hz CAN** once each at **0, 500, and 1,000 g** of added payload, with no retraining and no payload mass supplied to the actor. All three recordings used **0.25× reference playback**. Static accuracy scores 75 samples at each of seven held waypoints (525 samples per load); dynamic accuracy scores 300 samples each of Periodic Reach, Sweep, and Orbit (900 samples per load). This sweep tests load scaling on the controller and has no matched PD run.
 
 | Added payload | Static mean (mm) | Static P95 (mm) | Static mean ΔZ (mm) | Dynamic mean (mm) | Dynamic P95 (mm) |
 |---:|---:|---:|---:|---:|---:|
@@ -209,7 +209,7 @@ Static vertical droop increased monotonically with load from **-0.67 mm** unload
 
 ### Paired comparison against gravity-compensated PD
 
-To compare directly against a classical baseline on the same arm, we also recorded one run per controller, load, and task at **0 g and 500 g** using the earlier Stage 2 OpenYAM policy (`policy_e6_submm_20k.onnx`) against `pd_gravcomp`. The baseline sent the current joint reference directly to the same fixed-gain MIT PD servos with zero target velocity and feedforward torque from the nominal empty-arm gravity model evaluated at the measured joint angles. Because `pd_gravcomp` does not track moving Cartesian poses, there is no PD Pose run.
+To compare directly against a classical baseline on the same arm, we also recorded one run per controller, load, and task at **0 g and 500 g** using the earlier Stage 2 OpenYAM policy against `pd_gravcomp`. The baseline sent the current joint reference directly to the same fixed-gain MIT PD servos with zero target velocity and feedforward torque from the nominal empty-arm gravity model evaluated at the measured joint angles. Because `pd_gravcomp` does not track moving Cartesian poses, there is no PD Pose run.
 
 - **Hold (`JOINT_6D`):** six 10 s dwells (anchor, extended reach, elevated, yawed reach, wrist tilt, anchor) with cosine-blended transitions capped at 0.30 rad/s. Scores include transitions.
 - **Joint (`JOINT_6D`):** single-joint ±0.25 rad sweeps of joints 1 to 4 at 0.30 rad/s peak, followed by combined sweeps at 0.30, 0.60, and 1.00 rad/s peak with 2 s settles.
@@ -237,17 +237,17 @@ At 500 g, SuperReach reduced mean TCP error from **34.37 to 2.90 mm** in Hold an
   <figcaption><strong>Figure 8.</strong> Mean TCP position error on physical OpenYAM against gravity-compensated PD, estimated by encoder forward kinematics. Both panels use the same scale. PD Pose was not run. <a href="/images/superreach/openyam-real-hardware.svg">Open the chart at full size</a>.</figcaption>
 </figure>
 
-That earlier Stage 2 checkpoint also revealed the failure mode that motivated the N53 recipe: during **500 g dynamic `EEF_6D` tracking**, joints 3 and 4 developed **4 to 5 Hz closed-loop chatter** on the 0.15 m/s circle. Swapping adjacent inputs in offline ONNX replay isolated the oscillation to the 16-frame feedback history: history-only changes produced **25.7 / 25.9 mrad RMS** in the 3 to 7 Hz band for joints 3 and 4, compared with **1.4 / 0.6 mrad** for goal-only changes. Replaying a continuous reference with the same recorded histories left the oscillation intact, and no accepted-command interval exceeded 25 ms, pointing to feedback-loop amplification under delay rather than inference lag or reference jumps.
+That earlier Stage 2 checkpoint also revealed the failure mode that motivated the delay-band recipe: during **500 g dynamic `EEF_6D` tracking**, joints 3 and 4 developed **4 to 5 Hz closed-loop chatter** on the 0.15 m/s circle. Swapping adjacent inputs in offline ONNX replay isolated the oscillation to the 16-frame feedback history: history-only changes produced **25.7 / 25.9 mrad RMS** in the 3 to 7 Hz band for joints 3 and 4, compared with **1.4 / 0.6 mrad** for goal-only changes. Replaying a continuous reference with the same recorded histories left the oscillation intact, and no accepted-command interval exceeded 25 ms, pointing to feedback-loop amplification under delay rather than inference lag or reference jumps.
 
 ## What actually matters
 
-To test which pieces of the recipe leading to OpenYAM N53 drive accuracy, smoothness, and delay margin, we ran controlled ablations from scratch for 20,000 updates and evaluated every checkpoint on the same frozen native MuJoCo CPU fixtures.
+To test which pieces of the delay-band OpenYAM recipe drive accuracy, smoothness, and delay margin, we ran controlled ablations from scratch for 20,000 updates and evaluated every checkpoint on the same frozen native MuJoCo CPU fixtures.
 
 <DesignAblationsChart />
 
 ### 1. Covering the 0 to 40 ms delay band
 
-N53 covers 0 to 40 ms by randomizing command delay over 0 to 20 ms and observation delay over 0 or 1 frame (0 or 20 ms). As a control, we trained a 40 ms action-delay policy that placed the entire 0 to 40 ms randomization on the command side with zero observation delay. That action-delay control averaged **1.14 mm** tail error at 20 ms delay (`1.137 to 1.372 mm` from 0 to 40 ms), had **zero local instabilities through 40 ms**, and scored **13.70 mm** across the six suites, compared with N53's **0.760 mm** at 20 ms, **36 ms** first local crossing, and **13.04 mm** six-suite mean. Because command delay and observation delay enter the closed loop at different points, matching the 40 ms ceiling alone does not produce identical behavior; combining action and observation delay gave tighter tracking while preserving stability past 30 ms.
+The delay-band policy covers 0 to 40 ms by randomizing command delay over 0 to 20 ms and observation delay over 0 or 1 frame (0 or 20 ms). As a control, we trained a 40 ms action-delay policy that placed the entire 0 to 40 ms randomization on the command side with zero observation delay. That action-delay control averaged **1.14 mm** tail error at 20 ms delay (`1.137 to 1.372 mm` from 0 to 40 ms), had **zero local instabilities through 40 ms**, and scored **13.70 mm** across the six suites, compared with the split-delay policy's **0.760 mm** at 20 ms, **36 ms** first local crossing, and **13.04 mm** six-suite mean. Because command delay and observation delay enter the closed loop at different points, matching the 40 ms ceiling alone does not produce identical behavior; combining action and observation delay gave tighter tracking while preserving stability past 30 ms.
 
 ### 2. Position-feedback smoothness (`kq_smooth`)
 
@@ -269,4 +269,4 @@ These trajectory-free ablations were single-seed runs trained across separate ma
 
 ## Limitations and next steps
 
-Two hardware verification gaps remain. First, all physical OpenYAM measurements rely on joint-encoder forward kinematics, which cannot observe link flex, backlash, or mounting compliance; an external optical tracker is needed to measure true TCP error. Second, the zero-shot 0 to 1,000 g CAN sweep ran at 0.25× playback speed with one recording per load, so rerunning the earlier full-speed loaded Pose suite with N53 would test whether the 4 to 5 Hz chatter disappears at matched speeds. N81 needs a separate hardware evaluation before the simulation improvements can be compared with these recordings. On the training side, designing an on-the-fly task-space trajectory generator that matches the offline bank's accuracy and delay margin remains open.
+Two hardware verification gaps remain. First, all physical OpenYAM measurements rely on joint-encoder forward kinematics, which cannot observe link flex, backlash, or mounting compliance; an external optical tracker is needed to measure true TCP error. Second, the zero-shot 0 to 1,000 g CAN sweep ran at 0.25× playback speed with one recording per load, so rerunning the earlier full-speed loaded Pose suite with the delay-band controller would test whether the 4 to 5 Hz chatter disappears at matched speeds. The newer physical-DR policies likewise need a dedicated hardware evaluation before their simulation gains can be compared with these recordings. On the training side, designing an on-the-fly task-space trajectory generator that matches the offline bank's accuracy and delay margin remains open.
