@@ -7,7 +7,7 @@ order: 0
 featured: true
 spotlight: true
 link: "/projects/superreach/"
-excerpt: "A learned controller for six-axis robot arms. In a simulated 3.0 kg Metal Arm hold, it reduced settled tool error from 27.79 mm with raw PD to 0.095 mm in EEF_6D. Explore the results and run the browser sandbox."
+excerpt: "A learned controller for six-axis robot arms. In N81 simulation tests, centered payload P95 tool error fell from 421.83 to 18.93 mm on OpenYAM (2 kg) and from 107.53 to 28.10 mm on Metal Arm (3 kg) versus N64. Neither passed all promotion gates."
 cover: "/superreach/sandbox-metal.png"
 media_credit: "MakerMods Metal Arm in the SuperReach browser sandbox."
 ---

@@ -95,25 +95,34 @@ try {
         if (route === article) {
           const figureBackgrounds = await page.locator('main figure img[src$=".svg"]').evaluateAll(images => images.map(img => getComputedStyle(img).backgroundColor));
           assert.deepEqual(figureBackgrounds,Array(3).fill('rgb(255, 255, 255)'));
-          assert.equal(await page.locator('main table').count(),6);
+          assert.equal(await page.locator('main table').count(),8);
           assert.equal(await page.locator('main figure').count(),9);
           const charts = await page.locator('main research-chart').evaluateAll(elements => elements.map(el => el.dataset.chart));
           assert.deepEqual(charts, ['payload-sweep','payload-tracking','design-ablations']);
-          const sectionIds = ['#training-and-the-urdf-to-simulation-pipeline','#physical-openyam-hardware','#what-actually-matters'];
+          const sectionIds = ['#training-and-the-urdf-to-simulation-pipeline','#n81-small-arm-benchmarks','#physical-openyam-hardware','#what-actually-matters'];
           for (const hash of sectionIds) await page.locator(`#toc a[href="${hash}"]`).waitFor({state:'attached'});
           report.matrix.at(-1).superreach = {charts, sectionIds};
-          for (const [index, section] of ['training','hardware','ablation'].entries()) {
+          for (const [index, section] of ['training','n81','hardware','ablation'].entries()) {
             await page.locator(`main ${sectionIds[index]}`).scrollIntoViewIfNeeded();
             await page.screenshot({path:join(evidence,`superreach-${section}-${device}-${theme}.png`),animations:'disabled'});
           }
           assert.deepEqual(errors,[],route);
           const screenshot = page.locator('main img[src$="sandbox-openyam-workstation.png"]');
           assert.deepEqual(await screenshot.evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight];}),[1440,900]);
+          const lede = page.locator('main .lede');
+          assert.match(await lede.innerText(), /421\.83 to 18\.93 mm.*107\.53 to 28\.10 mm/);
+          const n81 = page.locator('#n81-small-arm-benchmarks');
+          const tables = n81.locator('xpath=following-sibling::*[self::div[contains(@class, "table-scroll")] or self::table][1]');
+          assert.match(await tables.innerText(), /OpenYAM\s+40 ms\s+7\.97 mm\s+1\.36 mm\s+0\.49 mm/);
+          assert.match(await tables.innerText(), /Metal Arm\s+40 ms\s+7\.38 mm\s+1\.26 mm\s+0\.72 mm/);
           const text = await page.locator('main').innerText();
+          assert.match(text, /Neither arm passed all promotion gates/);
+          assert.match(text, /571 \/ 576.*567 \/ 576/s);
           assert.match(text,/0\.095 mm/); assert.match(text,/0\.0% minimum peak torque margin/); assert.match(text,/Paired comparison against gravity-compensated PD/);
           await page.locator('#toc a[href="#simulation-results"]').waitFor({state:'attached'});
           if (device==='mobile') {
-            await page.locator('#live-sandbox').evaluate(el=>el.scrollIntoView());
+            await page.locator('#controller-design').evaluate(el=>el.scrollIntoView({behavior:'instant'}));
+            await page.waitForFunction(()=>document.documentElement.classList.contains('toc-topbar-visible'));
             await page.locator('[data-toc-open]').click();
             assert.equal(await page.locator('[data-toc-open]').getAttribute('aria-expanded'),'true');
           } else {
@@ -121,8 +130,8 @@ try {
             assert.equal(state.tocPosition,'sticky');
             await page.waitForFunction(()=>document.querySelector('#toc .toc-sec.is-active > a')?.getAttribute('href')==='#controller-design');
           }
-          await page.locator('#toc a[href="#simulation-results"]').click();
-          await page.waitForFunction(()=>location.hash==='#simulation-results' && document.querySelector('#simulation-results').getBoundingClientRect().top < innerHeight && document.querySelector('#toc .toc-sec.is-active > a')?.getAttribute('href')==='#simulation-results');
+          await page.locator('#toc a[href="#n81-small-arm-benchmarks"]').click();
+          await page.waitForFunction(()=>location.hash==='#n81-small-arm-benchmarks' && document.querySelector('#n81-small-arm-benchmarks').getBoundingClientRect().top < innerHeight && document.querySelector('#toc .toc-sec.is-active > a')?.getAttribute('href')==='#n81-small-arm-benchmarks');
           report.interactions[`${device}-${theme}-toc`] = {hash:new URL(page.url()).hash, active:await page.locator('#toc li.is-active > a').getAttribute('href'), citation:await page.locator('footer .citation.long').textContent()};
           if (device==='desktop'&&theme==='dark') await page.screenshot({path:join(evidence,'superreach-results-dark.png'),animations:'disabled'});
         }
@@ -158,17 +167,15 @@ try {
     await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
     const inner = await (await iframe.elementHandle()).contentFrame();
     await inner.waitForFunction(()=>window.demo?.ready && demo.state?.tick > 10 && demo.renderFrames > 2,null,{timeout:30000});
-    assert.equal(await inner.locator('#target-backend').inputValue(),'sim');
-    await inner.locator('#preset').selectOption('reach');
-    await inner.waitForFunction(()=>demo.state.preset==='reach' && !demo.state.trajectoryPlaying);
-    await inner.locator('#trajectory-play').click();
-    await inner.waitForFunction(()=>demo.state.trajectoryTime>.2);
-    await inner.locator('#trajectory-pause').click();
-    await inner.waitForFunction(()=>!demo.state.trajectoryPlaying);
-    const paused = await inner.evaluate(()=>demo.state.trajectoryTime);
-    await inner.locator('#trajectory-play').click();
-    await inner.waitForFunction(t=>demo.state.trajectoryTime>t+.1,paused);
-    const sample = await inner.evaluate(()=>({tick:demo.state.tick, checkpoint:demo.state.checkpoint, trajectoryTime:demo.state.trajectoryTime, errors:[...browserErrors,...demo.errors]}));
+    assert.match(await inner.locator('#engine').textContent(), /MuJoCo.*WASM/);
+    assert.equal(await inner.locator('#robot-name').textContent(), 'OpenYAM');
+    const run = inner.locator('#run');
+    await run.click();
+    await inner.waitForFunction(()=>demo.state.running===false);
+    const pausedTick = await inner.evaluate(()=>demo.state.tick);
+    await run.click();
+    await inner.waitForFunction(t=>demo.state.running && demo.state.tick>t+5,pausedTick);
+    const sample = await inner.evaluate(()=>({tick:demo.state.tick, checkpoint:demo.state.checkpoint, errors:[...browserErrors,...demo.errors]}));
     assert.deepEqual([...externalIssues,...sample.errors],[]);
     report.sandbox = {status:'ready',url:inner.url(),sample,pauseResume:true,errors:[]};
     await iframe.screenshot({path:join(evidence,'superreach-sandbox-live.png'),timeout:15000});
