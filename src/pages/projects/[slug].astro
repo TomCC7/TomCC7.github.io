@@ -2,7 +2,7 @@
 import SitePage from '../../layouts/SitePage.astro';
 import { projects } from '../../content/site/catalog';
 export function getStaticPaths() {
-  return projects.filter(p => p.slug !== 'superreach').map(p => ({ params: {slug: p.slug}, props: {project: p} }));
+  return projects.filter(p => !p.researchArticle).map(p => ({ params: {slug: p.slug}, props: {project: p} }));
 }
 const {project: p} = Astro.props;
 const {Content} = p;

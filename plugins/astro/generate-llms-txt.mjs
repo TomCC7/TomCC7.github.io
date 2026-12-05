@@ -180,7 +180,7 @@ export default function generateLlmsTxt() {
       "astro:build:done": async ({ dir }) => {
         const cwd = process.cwd();
         const contentDir = resolve(cwd, "src/content");
-        const articleFile = resolve(contentDir, "article.mdx");
+        const articleFile = resolve(contentDir, "superreach", "article.mdx");
 
         let raw;
         try {

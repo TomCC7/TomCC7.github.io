@@ -53,7 +53,8 @@ links:
     url: "https://github.com/TomCC7/superreach"
 ---
 '''
-(root / 'src/content/article.mdx').write_text(frontmatter + '\n' + body + '\n')
+(root / 'src/content/superreach').mkdir(parents=True, exist_ok=True)
+(root / 'src/content/superreach/article.mdx').write_text(frontmatter + '\n' + body + '\n')
 # The migrated English research article is the canonical source, with no duplicate Jekyll/Liquid article.
 project = site / 'projects/superreach.md'
-project.write_text(text[:text.index('\n---', 3)] + '\n---\n')
+project.write_text(text[:text.index('\n---', 3)] + '\nresearchArticle: true\n---\n')

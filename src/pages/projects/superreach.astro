@@ -1,4 +1,9 @@
 ---
 import ResearchArticle from '../../layouts/ResearchArticle.astro';
+import Article, { frontmatter as paper } from '../../content/superreach/article.mdx';
+import '../../styles/superreach.css';
+import '../../styles/superreach-charts.css';
 ---
-<ResearchArticle />
+<ResearchArticle {...paper} citationKey={`chen${paper.published.slice(0, 4)}superreach`}>
+  <Article />
+</ResearchArticle>

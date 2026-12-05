@@ -1,0 +1,29 @@
+---
+import ResearchArticle from '../../layouts/ResearchArticle.astro';
+import article from '../../content/holoreach/article.html?raw';
+import { frontmatter as project } from '../../content/site/projects/holoreach.md';
+import '../../styles/holoreach.css';
+const title = 'HoloReach: Whole-Body Control with Partially Specified URR Targets';
+const description = 'Command the wrists, add a base path when you need one, or specify all six targets. HoloReach uses human motion priors to fill in what you leave unspecified.';
+const sandbox = 'https://playercc7-holoreach.static.hf.space/index.html';
+---
+<ResearchArticle
+  title={title}
+  description={description}
+  authors={[{ name: 'Che Chen', url: '/' }]}
+  status="Simulation only"
+  tags={['robotics', 'whole-body control', 'motion retargeting']}
+  seoThumbImage={`/images${project.cover}`}
+  citationKey="holoreach"
+  links={project.resources}
+  keepReferencesInArticle
+>
+  <section aria-labelledby="live-sandbox">
+    <h2 id="live-sandbox">Live sandbox</h2>
+    <p>Try whole-body control on a simulated R1 Pro. Switch between six-site and wrists-only inputs, choose a reference motion, or drag a wrist target. The simulation runs in your browser; it does not control hardware.</p>
+    <iframe class="sandbox-frame" id="live-sandbox-frame" src={sandbox} width="900" height="660" title="HoloReach interactive R1 Pro robotics sandbox" loading="lazy" allowfullscreen></iframe>
+    <div class="sandbox-actions"><a class="button button-primary" href="https://huggingface.co/spaces/playercc7/holoreach" target="_blank" rel="noopener">Open on Hugging Face <span aria-hidden="true">↗</span></a></div>
+  </section>
+  <Fragment set:html={article} />
+  <script is:inline defer src="/holoreach/replays.js"></script>
+</ResearchArticle>

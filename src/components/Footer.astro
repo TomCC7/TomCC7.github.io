@@ -5,13 +5,14 @@ interface Props {
   licence?: string;
   doi?: string;
   template?: string;
+  keepReferencesInArticle?: boolean;
 }
-const { citationText, bibtex, licence, doi, template = "article" } = Astro.props as Props;
+const { citationText, bibtex, licence, doi, template = "article", keepReferencesInArticle = false } = Astro.props as Props;
 const isPaper = template === "paper";
 // Styles in src/styles/layout/_footer.css
 ---
 
-<footer class="footer">
+<footer class="footer" data-keep-references={keepReferencesInArticle ? "" : undefined}>
   <div class="footer-inner">
     {!isPaper && (
       <section class="citation-block">
@@ -68,7 +69,7 @@ const isPaper = template === "paper";
       document.currentScript?.closest("footer") ||
       document.querySelector("footer.footer");
     const footer = getFooter();
-    if (!footer) return;
+    if (!footer || footer.hasAttribute("data-keep-references")) return;
     const target = footer.querySelector(".references-block");
     if (!target) return;
 

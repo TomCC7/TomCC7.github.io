@@ -671,7 +671,7 @@ export function loadEmbedsFromMDX() {
     }
 
     const allEmbeds = [];
-    const articleFile = join(contentDir, 'article.mdx');
+    const articleFile = join(contentDir, 'superreach', 'article.mdx');
 
     try {
         // Read main article file
@@ -680,7 +680,7 @@ export function loadEmbedsFromMDX() {
         // Extract embeds from main article first
         const articleEmbeds = extractHtmlEmbeds(articleContent);
         articleEmbeds.forEach(embed => {
-            embed.sourceFile = 'content/article.mdx';
+            embed.sourceFile = 'content/superreach/article.mdx';
         });
         allEmbeds.push(...articleEmbeds);
 
@@ -1029,7 +1029,7 @@ export function loadAllVisualsFromMDX() {
     }
 
     const allVisuals = [];
-    const articleFile = join(contentDir, 'article.mdx');
+    const articleFile = join(contentDir, 'superreach', 'article.mdx');
 
     try {
         const articleContent = readFileSync(articleFile, 'utf-8');
@@ -1037,7 +1037,7 @@ export function loadAllVisualsFromMDX() {
         // Extract all visual elements from article IN ORDER (with all props)
         const articleVisuals = extractAllVisualsWithPosition(articleContent);
         articleVisuals.forEach(item => {
-            item.sourceFile = 'content/article.mdx';
+            item.sourceFile = 'content/superreach/article.mdx';
         });
         allVisuals.push(...articleVisuals);
 

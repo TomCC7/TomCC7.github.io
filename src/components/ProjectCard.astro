@@ -12,5 +12,6 @@ const { project: p, featured = false } = Astro.props;
     {p.media_credit && <p class="site-media-credit">{p.media_credit}</p>}
     <a class="site-text-link" href={p.url}>{featured ? 'Read the research article' : 'Explore project'} <span aria-hidden="true">→</span></a>
     {p.notes_url && <a class="site-text-link" href={p.notes_url}>Contribution notes →</a>}
+    {p.resources?.length > 0 && <div class="site-links" aria-label={`${p.title} resources`}>{p.resources.map(({ label, url }) => <a class="site-text-link" href={url}>{label} <span aria-hidden="true">↗</span></a>)}</div>}
   </div>
 </article>

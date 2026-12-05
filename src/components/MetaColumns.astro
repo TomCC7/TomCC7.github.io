@@ -7,6 +7,7 @@ interface Props {
   authors?: Author[];
   affiliations?: Array<{ id: number; name: string; url?: string }>;
   published?: string;
+  status?: string;
   doi?: string;
   showPdf?: boolean;
   pdfProOnly?: boolean;
@@ -20,6 +21,7 @@ const {
   authors = [],
   affiliations = [],
   published,
+  status,
   doi,
   showPdf = true,
   pdfProOnly = false,
@@ -60,7 +62,7 @@ const doiUrl = doi ? `https://doi.org/${doi}` : undefined;
 const cells = [
   n > 0,
   affiliations.length > 0,
-  Boolean(published || doi),
+  Boolean(published || status || doi),
   true,
 ].filter(Boolean).length;
 const template =
@@ -163,9 +165,10 @@ const ICON = {
       )
     }
     {
-      (published || doi) && (
+      (published || status || doi) && (
         <div class="meta-col meta-col--pub">
-          <p class="meta-label">Published</p>
+          <p class="meta-label">{status ? "Status" : "Published"}</p>
+          {status && <p>{status}</p>}
           {published && (
             <p>
               <time datetime={publishedIso}>{published}</time>
